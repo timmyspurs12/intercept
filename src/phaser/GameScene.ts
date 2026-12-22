@@ -263,7 +263,7 @@ export class GameScene extends Phaser.Scene {
     const keyboard = this.input.keyboard;
     if (keyboard) {
       keyboard.on(
-        Phaser.Input.Keyboard.Events.KEY_DOWN,
+        Phaser.Input.Keyboard.Events.ANY_KEY_DOWN,
         (event: KeyboardEvent) => {
           if (event.repeat) return;
           const active = document.activeElement;
