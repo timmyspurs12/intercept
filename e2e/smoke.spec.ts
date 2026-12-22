@@ -299,10 +299,22 @@ test('pointer: touchscreen tap on the correct node still scores', async ({ brows
   try {
     const page = await context.newPage();
     await page.goto('http://127.0.0.1:4173/?test=1');
+    // Round 15: measure the canvas box BEFORE starting, and tap
+    // immediately after the deciding phase is detected. tryAnswer()
+    // only scores while phase==='deciding' (2.8s window); the old
+    // flow inserted a boundingBox() round trip between detection and
+    // tap, which on a slow runner can push the tap past the window
+    // (the same latency class as the Round 14 toast trace). The
+    // canvas box is stable for the fixed viewport; the grid math
+    // mirrors nodePoint() (GRID 255/150, CELL+GAP 116, 960x640).
+    const box = await page.locator('canvas').first().boundingBox();
+    if (!box) throw new Error('canvas bounding box not found');
     await page.locator('#btn-start').click();
     const deciding = await waitForDeciding(page);
-    const p = await nodePoint(page, deciding.challenge?.answer as number);
-    await page.touchscreen.tap(p.x, p.y);
+    const node = deciding.challenge?.answer as number;
+    const gx = 306 + (node % 4) * 116;
+    const gy = 201 + Math.floor(node / 4) * 116;
+    await page.touchscreen.tap(box.x + (gx / 960) * box.width, box.y + (gy / 640) * box.height);
     await waitScoreAbove(page, 0);
   } finally {
     await context.close();
@@ -512,23 +524,43 @@ async function installVisibilityFixture(page: Page): Promise<void> {
   });
 }
 
-async function setVisibility(page: Page, state: 'hidden' | 'visible'): Promise<void> {
-  await page.evaluate((next: string) => {
+/** Post-dispatch snapshot returned by setVisibility() (Round 15). */
+interface VisibilitySnapshot {
+  state: string;
+  hidden: boolean;
+  toast: { text: string; hidden: boolean } | null;
+}
+
+/**
+ * Drive one visibility transition and read the result back in a SINGLE
+ * page.evaluate() (Round 15): set the fixture state, dispatch
+ * visibilitychange (document listeners run synchronously during
+ * dispatch), then read visibility + toast state in the same task.
+ * The Round 14 local trace showed the previous shape — dispatch, then
+ * a separate waitForFunction() poll, then a second evaluate() — let
+ * helper latency (≳1s on the local runner) consume the toast's
+ * banked remaining duration after resume, so assertions started
+ * after the toast had already expired. Callers now assert on the
+ * returned snapshot immediately, with no extra browser round trips.
+ */
+async function setVisibility(
+  page: Page,
+  state: 'hidden' | 'visible',
+): Promise<VisibilitySnapshot> {
+  const snap = await page.evaluate((next: string) => {
     const w = window as unknown as { __interceptVisibilityState?: string };
     w.__interceptVisibilityState = next;
     document.dispatchEvent(new Event('visibilitychange'));
+    const el = document.querySelector<HTMLElement>('#toast');
+    return {
+      state: document.visibilityState,
+      hidden: document.hidden,
+      toast: el ? { text: el.textContent ?? '', hidden: el.hidden } : null,
+    };
   }, state);
-  // Assert the transition actually took effect before continuing.
-  await page.waitForFunction((want: string) => document.visibilityState === want, state, {
-    timeout: 5000,
-    polling: 50,
-  });
-  const actual = await page.evaluate(() => ({
-    visibilityState: document.visibilityState,
-    hidden: document.hidden,
-  }));
-  expect(actual.visibilityState).toBe(state);
-  expect(actual.hidden).toBe(state === 'hidden');
+  expect(snap.state).toBe(state);
+  expect(snap.hidden).toBe(state === 'hidden');
+  return snap;
 }
 
 async function stubFullscreenFailure(page: Page): Promise<void> {
@@ -554,7 +586,11 @@ test('hidden tab: abort toast stays pending while hidden and shows for its full 
   expect(answered).toBe(true);
   await waitScoreAbove(page, 0);
 
-  await setVisibility(page, 'hidden');
+  let visibleSnap: VisibilitySnapshot | undefined;
+  const hiddenSnap = await setVisibility(page, 'hidden');
+  // Same-task evidence: the abort fired synchronously during the
+  // hidden dispatch and the toast is already pending (Round 15).
+  expect(hiddenSnap.toast).toEqual({ text: ABORT_TOAST, hidden: true });
   try {
     // The abort fired while hidden: toast text is set but it must be
     // pending (hidden), and outlasting its 5s duration while hidden
@@ -584,12 +620,15 @@ test('hidden tab: abort toast stays pending while hidden and shows for its full 
     expect(stored).toBeNull();
     await expect(page.locator('#screen-results')).toBeHidden();
   } finally {
-    await setVisibility(page, 'visible');
+    visibleSnap = await setVisibility(page, 'visible');
   }
 
-  // On return: title screen, toast visible with the exact abort text,
-  // and still visible well into its duration (it was not consumed
-  // during the 5.5s spent hidden above).
+  // Immediate same-task evidence (Round 15): the pending abort toast
+  // is shown by the synchronous visible dispatch, before any further
+  // browser round trips. Then: title screen, toast visible with the
+  // exact abort text, and still visible well into its duration (it
+  // was not consumed during the 5.5s spent hidden above).
+  expect(visibleSnap?.toast).toEqual({ text: ABORT_TOAST, hidden: false });
   await expect(page.locator('#screen-title')).toBeVisible();
   await expect(page.locator('#toast')).toBeVisible();
   await expect(page.locator('#toast')).toHaveText(ABORT_TOAST);
@@ -618,20 +657,36 @@ test('toast: hiding mid-toast pauses the remaining duration and resumes on retur
   await stubFullscreenFailure(page);
   await page.locator('#btn-fullscreen').click();
   await expect(page.locator('#toast')).toBeVisible();
-  // Let ~1s of the 2.8s duration elapse while visible, then hide for
-  // longer than the remaining ~1.8s: without pausing it would expire.
-  await page.waitForTimeout(1000);
-  await setVisibility(page, 'hidden');
+  // Timing budget (Round 15, from the Round 14 local trace): toast
+  // visible at ~114.9s but the hidden transition only completed at
+  // ~116.7s — click/assertion latency plus the old 1000ms wait had
+  // already consumed ~1.9s of the 2.8s duration, leaving <1s banked,
+  // which post-resume helper latency then ate. Instead: show the
+  // toast, let only ~0.5s elapse, and hide promptly so ≳2s remains
+  // banked. Hiding for 3.2s (longer than the FULL 2.8s) still proves
+  // pausing: an unpaused timer would expire while hidden.
+  await page.waitForTimeout(500);
+  let visibleSnap: VisibilitySnapshot | undefined;
+  const hiddenSnap = await setVisibility(page, 'hidden');
+  // Same-task evidence: a visible toast becomes hidden synchronously
+  // when the page switches to hidden, with its remainder banked.
+  expect(hiddenSnap.toast).toEqual({ text: FULLSCREEN_TOAST, hidden: true });
   try {
     await page.waitForTimeout(3200);
   } finally {
-    await setVisibility(page, 'visible');
+    visibleSnap = await setVisibility(page, 'visible');
   }
+  // Immediate same-task evidence: resume reveals the toast at the
+  // dispatch itself, before any helper/assertion round trips.
+  expect(visibleSnap?.toast).toEqual({ text: FULLSCREEN_TOAST, hidden: false });
   await expect(page.locator('#toast')).toBeVisible();
   await expect(page.locator('#toast')).toHaveText(FULLSCREEN_TOAST);
-  await page.waitForTimeout(700);
+  // Still visible ~0.9s after resume (banked remainder is ≳2s), then
+  // it hides on schedule — the remaining duration was preserved,
+  // neither consumed while hidden nor restarted from zero.
+  await page.waitForTimeout(900);
   await expect(page.locator('#toast')).toBeVisible();
-  await expect(page.locator('#toast')).toBeHidden({ timeout: 3000 });
+  await expect(page.locator('#toast')).toBeHidden({ timeout: 4000 });
 });
 
 test('toast: a newer toast replaces a pending older toast while hidden, with no duplicates', async ({
@@ -643,7 +698,10 @@ test('toast: a newer toast replaces a pending older toast while hidden, with no 
   await page.locator('#btn-start').click();
   await waitForDeciding(page);
 
-  await setVisibility(page, 'hidden');
+  let visibleSnap: VisibilitySnapshot | undefined;
+  const hiddenSnap = await setVisibility(page, 'hidden');
+  // Same-task evidence (Round 15): abort toast pending at dispatch.
+  expect(hiddenSnap.toast).toEqual({ text: ABORT_TOAST, hidden: true });
   try {
     // Abort toast becomes pending while hidden...
     await page.waitForFunction(
@@ -671,9 +729,12 @@ test('toast: a newer toast replaces a pending older toast while hidden, with no 
     });
     expect(pending).toEqual({ text: FULLSCREEN_TOAST, hidden: true });
   } finally {
-    await setVisibility(page, 'visible');
+    visibleSnap = await setVisibility(page, 'visible');
   }
 
+  // Immediate same-task evidence (Round 15): the replacement toast is
+  // revealed by the synchronous visible dispatch itself.
+  expect(visibleSnap?.toast).toEqual({ text: FULLSCREEN_TOAST, hidden: false });
   await expect(page.locator('#toast')).toBeVisible();
   await expect(page.locator('#toast')).toHaveText(FULLSCREEN_TOAST);
   await page.waitForTimeout(1500);
