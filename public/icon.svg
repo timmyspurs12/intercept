@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Intercept signal mark">
+  <rect width="512" height="512" rx="96" fill="#0b0e11"/>
+  <rect x="56" y="56" width="400" height="400" rx="32" fill="none" stroke="#2a3641" stroke-width="10"/>
+  <polygon points="256,108 404,256 256,404 108,256" fill="#1fe0cd"/>
+  <circle cx="256" cy="256" r="52" fill="#f2efe6"/>
+  <circle cx="256" cy="256" r="20" fill="#0b0e11"/>
+</svg>
