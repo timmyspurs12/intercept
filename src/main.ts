@@ -52,6 +52,14 @@ let lastSummary: RunSummary | null = null;
 let highlightRunId: string | null = null;
 let idleTimer: number | undefined;
 let toastTimer: number | undefined;
+/** Remaining display time for the current toast; 0 = no active toast.
+ * The countdown only runs while the document is visible (Round 12):
+ * a toast raised while hidden stays pending with its full duration,
+ * and a visible toast pauses when the tab hides. */
+let toastRemainingMs = 0;
+/** performance.now() when the current countdown segment started, 0 when paused/pending. */
+let toastSegmentStartedAtMs = 0;
+let toastVisibilityListening = false;
 
 const titleScreen = $('screen-title');
 const resultsScreen = $('screen-results');
@@ -131,14 +139,79 @@ function applyRoute(): void {
   }
 }
 
+function ensureToastVisibilityListener(): void {
+  if (toastVisibilityListening) return;
+  document.addEventListener('visibilitychange', handleToastVisibilityChange);
+  toastVisibilityListening = true;
+}
+
+function removeToastVisibilityListener(): void {
+  if (!toastVisibilityListening) return;
+  document.removeEventListener('visibilitychange', handleToastVisibilityChange);
+  toastVisibilityListening = false;
+}
+
+function clearToastTimer(): void {
+  window.clearTimeout(toastTimer);
+  toastTimer = undefined;
+  toastSegmentStartedAtMs = 0;
+}
+
+function hideToast(): void {
+  clearToastTimer();
+  toastRemainingMs = 0;
+  removeToastVisibilityListener();
+  $('toast').hidden = true;
+}
+
+function scheduleToastHide(): void {
+  clearToastTimer();
+  toastSegmentStartedAtMs = performance.now();
+  toastTimer = window.setTimeout(hideToast, toastRemainingMs);
+  ensureToastVisibilityListener();
+}
+
+function handleToastVisibilityChange(): void {
+  if (document.hidden) {
+    // Pause: bank the unused portion of the current segment so hidden
+    // time never consumes the visible display duration.
+    const hadActiveToast = toastRemainingMs > 0;
+    if (toastTimer !== undefined) {
+      const elapsedMs = performance.now() - toastSegmentStartedAtMs;
+      toastRemainingMs = Math.max(0, toastRemainingMs - elapsedMs);
+      clearToastTimer();
+    }
+    // Suspended (or expiring exactly as we hid): not shown while hidden.
+    if (hadActiveToast) $('toast').hidden = true;
+    return;
+  }
+  if (toastRemainingMs <= 0) {
+    $('toast').hidden = true;
+    removeToastVisibilityListener();
+    return;
+  }
+  // Resume (or first display of a pending toast) with the full
+  // remaining duration starting now.
+  $('toast').hidden = false;
+  scheduleToastHide();
+}
+
 function toast(message: string, ms = 2800): void {
   const el = $('toast');
   el.textContent = message;
-  el.hidden = false;
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => {
+  // A newer toast replaces any older one: cancel its timer first so no
+  // stale timeout or duplicate listener can hide/show the wrong text.
+  clearToastTimer();
+  toastRemainingMs = ms;
+  if (document.hidden) {
+    // Created while hidden (e.g. the tab-hidden abort): stay pending
+    // until the document becomes visible again.
     el.hidden = true;
-  }, ms);
+    ensureToastVisibilityListener();
+  } else {
+    el.hidden = false;
+    scheduleToastHide();
+  }
 }
 
 // -------------------------------------------------------------------- boards

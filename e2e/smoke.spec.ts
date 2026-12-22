@@ -479,6 +479,181 @@ test('keyboard: Enter on a focused non-Start button does not start a run (S3)', 
   expect(['countdown', 'showing']).toContain(during.phase);
 });
 
+// ------------------------------------------------- toast visibility (R12)
+
+const ABORT_TOAST = 'Run aborted — the tab was hidden. No score recorded.';
+const FULLSCREEN_TOAST = 'Fullscreen is not available in this browser view.';
+
+/** Really hide `page` by activating a second page in the same context. */
+async function hidePage(page: Page): Promise<Page> {
+  const other = await page.context().newPage();
+  await other.bringToFront();
+  await page.waitForFunction(() => document.visibilityState === 'hidden', undefined, {
+    timeout: 10_000,
+    polling: 100,
+  });
+  return other;
+}
+
+async function showPage(page: Page, other: Page): Promise<void> {
+  await page.bringToFront();
+  await page.waitForFunction(() => document.visibilityState === 'visible', undefined, {
+    timeout: 10_000,
+    polling: 100,
+  });
+  await other.close();
+}
+
+async function stubFullscreenFailure(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.documentElement.requestFullscreen = () =>
+      Promise.reject(new Error('fullscreen denied'));
+  });
+}
+
+test('hidden tab: abort toast stays pending while hidden and shows for its full duration on return', async ({
+  page,
+}) => {
+  await page.goto('/?test=1');
+  await page.locator('#btn-start').click();
+  await waitForDeciding(page);
+  // Score in this run first (via the debug hook, isolating this test from
+  // keyboard input): the abort must still record nothing.
+  const answered = await page.evaluate(() => {
+    const hook = (window as unknown as { __intercept?: InterceptHook }).__intercept;
+    return hook ? hook.answerCorrect() : false;
+  });
+  expect(answered).toBe(true);
+  await waitScoreAbove(page, 0);
+
+  const other = await hidePage(page);
+  try {
+    // The abort fired while hidden: toast text is set but it must be
+    // pending (hidden), and outlasting its 5s duration while hidden
+    // must not expire it.
+    await page.waitForFunction(
+      () => {
+        const el = document.querySelector<HTMLElement>('#toast');
+        return el !== null && el.textContent === 'Run aborted — the tab was hidden. No score recorded.' && el.hidden;
+      },
+      undefined,
+      { timeout: 10_000, polling: 100 },
+    );
+    await page.waitForTimeout(5500);
+    const pending = await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>('#toast');
+      return { text: el?.textContent ?? '', hidden: el?.hidden ?? null };
+    });
+    expect(pending).toEqual({ text: ABORT_TOAST, hidden: true });
+
+    // No result/score recorded for the aborted run.
+    const state = await debugState(page);
+    expect(state.phase).toBe('attract');
+    expect(state.score).toBe(0);
+    const stored = await page.evaluate(() =>
+      localStorage.getItem('intercept01.leaderboard.v1'),
+    );
+    expect(stored).toBeNull();
+    await expect(page.locator('#screen-results')).toBeHidden();
+  } finally {
+    await showPage(page, other);
+  }
+
+  // On return: title screen, toast visible with the exact abort text,
+  // and still visible well into its duration (it was not consumed
+  // during the 5.5s spent hidden above).
+  await expect(page.locator('#screen-title')).toBeVisible();
+  await expect(page.locator('#toast')).toBeVisible();
+  await expect(page.locator('#toast')).toHaveText(ABORT_TOAST);
+  await expect(page.locator('#best-line')).toBeHidden();
+  await page.waitForTimeout(3500);
+  await expect(page.locator('#toast')).toBeVisible();
+  await expect(page.locator('#toast')).toBeHidden({ timeout: 4000 });
+});
+
+test('toast: normal visible-page toast shows then hides on its usual duration', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await stubFullscreenFailure(page);
+  await page.locator('#btn-fullscreen').click();
+  await expect(page.locator('#toast')).toBeVisible();
+  await expect(page.locator('#toast')).toHaveText(FULLSCREEN_TOAST);
+  await expect(page.locator('#toast')).toBeHidden({ timeout: 5000 });
+});
+
+test('toast: hiding mid-toast pauses the remaining duration and resumes on return', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await stubFullscreenFailure(page);
+  await page.locator('#btn-fullscreen').click();
+  await expect(page.locator('#toast')).toBeVisible();
+  // Let ~1s of the 2.8s duration elapse while visible, then hide for
+  // longer than the remaining ~1.8s: without pausing it would expire.
+  await page.waitForTimeout(1000);
+  const other = await hidePage(page);
+  try {
+    await page.waitForTimeout(3200);
+  } finally {
+    await showPage(page, other);
+  }
+  await expect(page.locator('#toast')).toBeVisible();
+  await expect(page.locator('#toast')).toHaveText(FULLSCREEN_TOAST);
+  await page.waitForTimeout(700);
+  await expect(page.locator('#toast')).toBeVisible();
+  await expect(page.locator('#toast')).toBeHidden({ timeout: 3000 });
+});
+
+test('toast: a newer toast replaces a pending older toast while hidden, with no duplicates', async ({
+  page,
+}) => {
+  await page.goto('/?test=1');
+  await stubFullscreenFailure(page);
+  await page.locator('#btn-start').click();
+  await waitForDeciding(page);
+
+  const other = await hidePage(page);
+  try {
+    // Abort toast becomes pending while hidden...
+    await page.waitForFunction(
+      () => {
+        const el = document.querySelector<HTMLElement>('#toast');
+        return el !== null && el.textContent === 'Run aborted — the tab was hidden. No score recorded.';
+      },
+      undefined,
+      { timeout: 10_000, polling: 100 },
+    );
+    // ...then a newer toast is raised while still hidden (via the
+    // Fullscreen button's failure path). It must replace the pending
+    // abort toast, not queue behind or duplicate it.
+    await page.evaluate(() => {
+      document.querySelector<HTMLButtonElement>('#btn-fullscreen')?.click();
+    });
+    await page.waitForFunction(
+      () => document.querySelector<HTMLElement>('#toast')?.textContent === 'Fullscreen is not available in this browser view.',
+      undefined,
+      { timeout: 10_000, polling: 100 },
+    );
+    const pending = await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>('#toast');
+      return { text: el?.textContent ?? '', hidden: el?.hidden ?? null };
+    });
+    expect(pending).toEqual({ text: FULLSCREEN_TOAST, hidden: true });
+  } finally {
+    await showPage(page, other);
+  }
+
+  await expect(page.locator('#toast')).toBeVisible();
+  await expect(page.locator('#toast')).toHaveText(FULLSCREEN_TOAST);
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#toast')).toBeVisible();
+  await expect(page.locator('#toast')).toBeHidden({ timeout: 4000 });
+  // The replaced abort toast never resurfaces afterwards.
+  const after = await page.evaluate(() => document.querySelector<HTMLElement>('#toast')?.textContent ?? '');
+  expect(after).toBe(FULLSCREEN_TOAST);
+});
+
 // ---------------------------------------------------------- reduced motion
 
 test('reduced motion: media query active and debug-hook answer scores (input-independent)', async ({
