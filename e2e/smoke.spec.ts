@@ -484,24 +484,51 @@ test('keyboard: Enter on a focused non-Start button does not start a run (S3)', 
 const ABORT_TOAST = 'Run aborted — the tab was hidden. No score recorded.';
 const FULLSCREEN_TOAST = 'Fullscreen is not available in this browser view.';
 
-/** Really hide `page` by activating a second page in the same context. */
-async function hidePage(page: Page): Promise<Page> {
-  const other = await page.context().newPage();
-  await other.bringToFront();
-  await page.waitForFunction(() => document.visibilityState === 'hidden', undefined, {
-    timeout: 10_000,
-    polling: 100,
+/**
+ * Deterministic visibility fixture (Round 13). A second Playwright page
+ * brought to front does NOT reliably change this page's
+ * visibilityState in every execution environment (Round 12 tests timed
+ * out in hidePage on the local run), so instead we install configurable
+ * getters for document.visibilityState/document.hidden BEFORE any app
+ * script runs (addInitScript), then drive transitions explicitly with
+ * setVisibility(). The app's real visibilitychange handlers execute;
+ * only the browser's visibility *source* is controlled. NOTE: this
+ * validates application event handling under synthetic transitions —
+ * real browser tab-switch behaviour still needs manual confirmation.
+ */
+async function installVisibilityFixture(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __interceptVisibilityState?: string };
+    w.__interceptVisibilityState = 'visible';
+    const define = (prop: string, get: () => unknown): void => {
+      try {
+        Object.defineProperty(Document.prototype, prop, { configurable: true, get });
+      } catch {
+        Object.defineProperty(document, prop, { configurable: true, get });
+      }
+    };
+    define('visibilityState', () => w.__interceptVisibilityState);
+    define('hidden', () => w.__interceptVisibilityState === 'hidden');
   });
-  return other;
 }
 
-async function showPage(page: Page, other: Page): Promise<void> {
-  await page.bringToFront();
-  await page.waitForFunction(() => document.visibilityState === 'visible', undefined, {
-    timeout: 10_000,
-    polling: 100,
+async function setVisibility(page: Page, state: 'hidden' | 'visible'): Promise<void> {
+  await page.evaluate((next: string) => {
+    const w = window as unknown as { __interceptVisibilityState?: string };
+    w.__interceptVisibilityState = next;
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, state);
+  // Assert the transition actually took effect before continuing.
+  await page.waitForFunction((want: string) => document.visibilityState === want, state, {
+    timeout: 5000,
+    polling: 50,
   });
-  await other.close();
+  const actual = await page.evaluate(() => ({
+    visibilityState: document.visibilityState,
+    hidden: document.hidden,
+  }));
+  expect(actual.visibilityState).toBe(state);
+  expect(actual.hidden).toBe(state === 'hidden');
 }
 
 async function stubFullscreenFailure(page: Page): Promise<void> {
@@ -514,6 +541,7 @@ async function stubFullscreenFailure(page: Page): Promise<void> {
 test('hidden tab: abort toast stays pending while hidden and shows for its full duration on return', async ({
   page,
 }) => {
+  await installVisibilityFixture(page);
   await page.goto('/?test=1');
   await page.locator('#btn-start').click();
   await waitForDeciding(page);
@@ -526,7 +554,7 @@ test('hidden tab: abort toast stays pending while hidden and shows for its full 
   expect(answered).toBe(true);
   await waitScoreAbove(page, 0);
 
-  const other = await hidePage(page);
+  await setVisibility(page, 'hidden');
   try {
     // The abort fired while hidden: toast text is set but it must be
     // pending (hidden), and outlasting its 5s duration while hidden
@@ -556,7 +584,7 @@ test('hidden tab: abort toast stays pending while hidden and shows for its full 
     expect(stored).toBeNull();
     await expect(page.locator('#screen-results')).toBeHidden();
   } finally {
-    await showPage(page, other);
+    await setVisibility(page, 'visible');
   }
 
   // On return: title screen, toast visible with the exact abort text,
@@ -585,6 +613,7 @@ test('toast: normal visible-page toast shows then hides on its usual duration', 
 test('toast: hiding mid-toast pauses the remaining duration and resumes on return', async ({
   page,
 }) => {
+  await installVisibilityFixture(page);
   await page.goto('/');
   await stubFullscreenFailure(page);
   await page.locator('#btn-fullscreen').click();
@@ -592,11 +621,11 @@ test('toast: hiding mid-toast pauses the remaining duration and resumes on retur
   // Let ~1s of the 2.8s duration elapse while visible, then hide for
   // longer than the remaining ~1.8s: without pausing it would expire.
   await page.waitForTimeout(1000);
-  const other = await hidePage(page);
+  await setVisibility(page, 'hidden');
   try {
     await page.waitForTimeout(3200);
   } finally {
-    await showPage(page, other);
+    await setVisibility(page, 'visible');
   }
   await expect(page.locator('#toast')).toBeVisible();
   await expect(page.locator('#toast')).toHaveText(FULLSCREEN_TOAST);
@@ -608,12 +637,13 @@ test('toast: hiding mid-toast pauses the remaining duration and resumes on retur
 test('toast: a newer toast replaces a pending older toast while hidden, with no duplicates', async ({
   page,
 }) => {
+  await installVisibilityFixture(page);
   await page.goto('/?test=1');
   await stubFullscreenFailure(page);
   await page.locator('#btn-start').click();
   await waitForDeciding(page);
 
-  const other = await hidePage(page);
+  await setVisibility(page, 'hidden');
   try {
     // Abort toast becomes pending while hidden...
     await page.waitForFunction(
@@ -641,7 +671,7 @@ test('toast: a newer toast replaces a pending older toast while hidden, with no 
     });
     expect(pending).toEqual({ text: FULLSCREEN_TOAST, hidden: true });
   } finally {
-    await showPage(page, other);
+    await setVisibility(page, 'visible');
   }
 
   await expect(page.locator('#toast')).toBeVisible();
