@@ -30,6 +30,19 @@ const PRECACHE_URLS = self.__PRECACHE_URLS__ || [
   './icon.svg',
 ];
 
+// Absolute URLs of the known precache entries, resolved against the
+// registration scope (Round 11). cache.addAll() stores these responses
+// with a request Origin of "null" while the stored responses carry
+// `Vary: Origin`; real asset requests instead carry the concrete Origin
+// (e.g. http://localhost:4173), so default Vary-aware matching misses
+// every precached asset offline. Matching with { ignoreVary: true } is
+// therefore used for these exact URLs only — they are the versioned,
+// immutable precache set, so ignoring Vary cannot serve a wrong variant.
+// Everything else keeps ordinary Vary-aware matching.
+const PRECACHE_URL_SET = new Set(
+  PRECACHE_URLS.map((url) => new URL(url, self.registration.scope).href),
+);
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -78,8 +91,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Static assets: cache-first, populate the cache from the network on a miss.
+  // Precached URLs ignore Vary (see PRECACHE_URL_SET above); all other
+  // resources keep default Vary-aware matching.
+  const matchOptions = PRECACHE_URL_SET.has(url.href) ? { ignoreVary: true } : undefined;
   event.respondWith(
-    caches.match(request).then(
+    caches.match(request, matchOptions).then(
       (cached) =>
         cached ||
         fetch(request).then((response) => {

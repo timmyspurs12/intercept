@@ -357,19 +357,95 @@ test('offline reload works after the service worker caches the shell', async ({
 }) => {
   await page.goto('/');
   await expect(page.locator('#btn-start')).toBeVisible();
-  // Wait until the service worker controls the page and has cached assets.
-  await page.evaluate(async () => {
+
+  // Wait until the service worker is active, controls this page, and the
+  // current precache is populated. Also capture the stored responses'
+  // Vary headers: Round 11's failure was precached assets stored with
+  // `Vary: Origin` (request Origin "null" from addAll) missing against
+  // real Origin-bearing requests under default Vary matching.
+  const precache = await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready;
     if (!registration.active) throw new Error('Service worker not active');
-    // Give runtime cache population a moment to finish.
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    for (let attempt = 0; attempt < 50 && !navigator.serviceWorker.controller; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    const names = await caches.keys();
+    const current =
+      names.find((n) => n.startsWith('intercept01-')) ?? names[names.length - 1];
+    if (!current) throw new Error('No precache found');
+    const cache = await caches.open(current);
+    const keys = await cache.keys();
+    const urls = keys.map((k) => new URL(k.url).pathname);
+    const vary: Record<string, string | null> = {};
+    for (const req of keys) {
+      const path = new URL(req.url).pathname;
+      if (path.endsWith('.js') || path.endsWith('.css')) {
+        const res = await cache.match(req);
+        vary[path] = res?.headers.get('vary') ?? null;
+      }
+    }
+    return {
+      cacheName: current,
+      urls,
+      vary,
+      controlled: navigator.serviceWorker.controller !== null,
+    };
   });
+  expect(precache.controlled).toBe(true);
+  expect(precache.urls.some((u) => u.endsWith('.css'))).toBe(true);
+  expect(precache.urls.some((u) => u.endsWith('.js'))).toBe(true);
+  // Focused Vary-mismatch evidence: whenever the stored asset responses
+  // carry a Vary header, it must be the Origin vary that caused the
+  // Round 11 miss. (If a server sends no Vary, the offline asset
+  // assertions below still verify the outcome end-to-end.)
+  const varyValues = Object.values(precache.vary).join(' ');
+  if (varyValues) expect(varyValues.toLowerCase()).toContain('origin');
 
   await context.setOffline(true);
-  await page.reload();
-  await expect(page.locator('#screen-title')).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('#btn-start')).toBeVisible();
-  await context.setOffline(false);
+  try {
+    const cssResponsePromise = page.waitForResponse(
+      (r) => new URL(r.url()).pathname.endsWith('.css'),
+      { timeout: 15_000 },
+    );
+    const jsResponsePromise = page.waitForResponse(
+      (r) => new URL(r.url()).pathname.endsWith('.js'),
+      { timeout: 15_000 },
+    );
+    await page.reload();
+    const [cssResponse, jsResponse] = await Promise.all([
+      cssResponsePromise,
+      jsResponsePromise,
+    ]);
+
+    // The hashed assets themselves must succeed offline, from the SW.
+    expect(cssResponse.status()).toBe(200);
+    expect(jsResponse.status()).toBe(200);
+    expect(cssResponse.fromServiceWorker()).toBe(true);
+    expect(jsResponse.fromServiceWorker()).toBe(true);
+
+    await expect(page.locator('#screen-title')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('#btn-start')).toBeVisible();
+
+    // Styled + initialised: computed styles only exist if the hashed CSS
+    // loaded, and the Phaser canvas only exists if the hashed JS ran.
+    const styled = await page.evaluate(() => {
+      const kicker = document.querySelector('.kicker');
+      return {
+        bodyBg: getComputedStyle(document.body).backgroundColor,
+        kickerColor: kicker ? getComputedStyle(kicker).color : null,
+        canvas: document.querySelector('#game-root canvas') !== null,
+      };
+    });
+    expect(styled.bodyBg).toBe('rgb(11, 14, 17)');
+    expect(styled.kickerColor).toBe('rgb(31, 224, 205)');
+    expect(styled.canvas).toBe(true);
+
+    // The game actually starts offline (JS wiring + scene boot).
+    await page.locator('#btn-start').click();
+    await expect(page.locator('#screen-title')).toBeHidden({ timeout: 15_000 });
+  } finally {
+    await context.setOffline(false);
+  }
 });
 
 // ------------------------------------------------------------------------ S3
