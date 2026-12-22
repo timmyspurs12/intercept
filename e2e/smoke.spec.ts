@@ -49,17 +49,16 @@ interface InterceptHook {
   answerWrong: () => boolean;
 }
 
-function hookOf(page: Page): Promise<InterceptHook> {
+async function debugState(page: Page): Promise<DebugState> {
+  // Invoke getState() INSIDE the browser: page.evaluate() serializes its
+  // return value across to Node, and callable methods (hook.getState)
+  // do not survive that boundary (Round 9). The returned DebugState is
+  // plain data (strings/numbers/null/arrays), which serializes safely.
   return page.evaluate(() => {
     const hook = (window as unknown as { __intercept?: InterceptHook }).__intercept;
     if (!hook) throw new Error('__intercept hook missing — load with ?test=1');
-    return hook;
+    return hook.getState();
   });
-}
-
-async function debugState(page: Page): Promise<DebugState> {
-  const hook = await hookOf(page);
-  return hook.getState();
 }
 
 async function waitForPhase(page: Page, phase: string): Promise<void> {
