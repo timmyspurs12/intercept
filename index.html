@@ -3,26 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0e11" />
+    <meta name="theme-color" content="#070b10" />
     <meta
       name="description"
-      content="INTERCEPT//01 — Read the movement. Call the intercept. A 75-second tactical-anticipation arcade mini-game."
+      content="VECTOR//01 — Read the pattern. Own the grid. A 75-second tactical prediction arcade game."
     />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <title>INTERCEPT//01 — Read the movement. Call the intercept.</title>
+    <title>VECTOR//01 — Read the pattern. Own the grid.</title>
   </head>
   <body>
     <div id="app">
       <!-- Phaser canvas mount (attract animation + gameplay arena) -->
-      <div id="game-root" role="application" aria-label="Intercept arena"></div>
+      <div id="game-root" role="application" aria-label="Vector arena"></div>
 
       <!-- ===== Title / attract screen ===== -->
       <section id="screen-title" class="screen" aria-label="Title screen">
         <div class="panel panel--title">
-          <p class="kicker">Event mini-game&nbsp;&nbsp;//&nbsp;&nbsp;Local leaderboard</p>
-          <h1 class="game-title">INTERCEPT<span class="game-title__suffix">//01</span></h1>
-          <p class="tagline">Read the movement. Call the intercept.</p>
+          <p class="kicker">Competitive prediction arcade&nbsp;&nbsp;//&nbsp;&nbsp;Local leaderboard</p>
+          <h1 class="game-title">VECTOR<span class="game-title__suffix">//01</span></h1>
+          <p class="tagline">Read the pattern. Own the grid.</p>
 
           <ol class="howto">
             <li>
@@ -78,18 +78,18 @@
               <svg class="tutorial-svg" viewBox="0 0 320 320" role="img" aria-label="Illustration: a cyan signal moving diagonally through numbered positions 1 to 4 on a 4 by 4 grid">
                 <defs>
                   <marker id="tut-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                    <path d="M0,0 L10,5 L0,10 z" fill="#1fe0cd" />
+                    <path d="M0,0 L10,5 L0,10 z" fill="#35f2d0" />
                   </marker>
                 </defs>
-                <rect x="8" y="8" width="304" height="304" rx="14" fill="#0b0e11" stroke="#2a3641" stroke-width="2" />
-                <line x1="48" y1="48" x2="124" y2="124" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-cyan)" />
-                <line x1="124" y1="124" x2="200" y2="200" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-cyan)" />
-                <line x1="200" y1="200" x2="276" y2="276" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-cyan)" />
-                <g fill="#12171c" stroke="#8fa3b0" stroke-width="2">
+                <rect x="8" y="8" width="304" height="304" rx="14" fill="#070b10" stroke="#263746" stroke-width="2" />
+                <line x1="48" y1="48" x2="124" y2="124" stroke="#35f2d0" stroke-width="4" marker-end="url(#tut-arrow-cyan)" />
+                <line x1="124" y1="124" x2="200" y2="200" stroke="#35f2d0" stroke-width="4" marker-end="url(#tut-arrow-cyan)" />
+                <line x1="200" y1="200" x2="276" y2="276" stroke="#35f2d0" stroke-width="4" marker-end="url(#tut-arrow-cyan)" />
+                <g fill="#14212d" stroke="#8da0ad" stroke-width="2">
                   <circle cx="48" cy="124" r="11" /><circle cx="124" cy="48" r="11" /><circle cx="200" cy="48" r="11" /><circle cx="276" cy="48" r="11" />
                   <circle cx="48" cy="200" r="11" /><circle cx="276" cy="124" r="11" /><circle cx="48" cy="276" r="11" /><circle cx="124" cy="276" r="11" /><circle cx="200" cy="276" r="11" />
                 </g>
-                <g fill="#1fe0cd" stroke="#0b3b37" stroke-width="2">
+                <g fill="#35f2d0" stroke="#0b3b37" stroke-width="2">
                   <circle cx="48" cy="48" r="13" /><circle cx="124" cy="124" r="13" /><circle cx="200" cy="200" r="13" /><circle cx="276" cy="276" r="13" />
                 </g>
                 <g font-family="monospace" font-size="13" font-weight="700" fill="#04211d" text-anchor="middle">
@@ -112,26 +112,26 @@
                   <svg class="tutorial-svg" viewBox="0 0 320 320" role="img" aria-label="Illustration: the cyan signal reaches the right-hand wall node, would leave the grid, then reflects back inside">
                     <defs>
                       <marker id="tut-arrow-edge" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                        <path d="M0,0 L10,5 L0,10 z" fill="#1fe0cd" />
+                        <path d="M0,0 L10,5 L0,10 z" fill="#35f2d0" />
                       </marker>
                     </defs>
-                    <rect x="8" y="8" width="304" height="304" rx="14" fill="#0b0e11" stroke="#2a3641" stroke-width="2" />
-                    <line x1="306" y1="8" x2="306" y2="312" stroke="#ffb02e" stroke-width="6" opacity="0.85" />
-                    <text x="298" y="30" font-size="12" font-weight="700" fill="#ffb02e" text-anchor="end">WALL</text>
-                    <line x1="200" y1="124" x2="276" y2="200" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-edge)" />
-                    <line x1="276" y1="200" x2="352" y2="276" stroke="#8fa3b0" stroke-width="3" stroke-dasharray="7 6" />
-                    <line x1="276" y1="200" x2="200" y2="276" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-edge)" />
+                    <rect x="8" y="8" width="304" height="304" rx="14" fill="#070b10" stroke="#263746" stroke-width="2" />
+                    <line x1="306" y1="8" x2="306" y2="312" stroke="#f5b84b" stroke-width="6" opacity="0.85" />
+                    <text x="298" y="30" font-size="12" font-weight="700" fill="#f5b84b" text-anchor="end">WALL</text>
+                    <line x1="200" y1="124" x2="276" y2="200" stroke="#35f2d0" stroke-width="4" marker-end="url(#tut-arrow-edge)" />
+                    <line x1="276" y1="200" x2="352" y2="276" stroke="#8da0ad" stroke-width="3" stroke-dasharray="7 6" />
+                    <line x1="276" y1="200" x2="200" y2="276" stroke="#35f2d0" stroke-width="4" marker-end="url(#tut-arrow-edge)" />
                     <text x="312" y="262" font-size="17" font-weight="800" fill="#ff6b5e">✕</text>
-                    <text x="232" y="252" font-size="12" fill="#8fa3b0">would exit</text>
-                    <text x="118" y="296" font-size="12" fill="#1fe0cd">reflects back inside</text>
-                    <g fill="#12171c" stroke="#8fa3b0" stroke-width="2">
+                    <text x="232" y="252" font-size="12" fill="#8da0ad">would exit</text>
+                    <text x="118" y="296" font-size="12" fill="#35f2d0">reflects back inside</text>
+                    <g fill="#14212d" stroke="#8da0ad" stroke-width="2">
                       <circle cx="48" cy="48" r="11" /><circle cx="124" cy="48" r="11" /><circle cx="276" cy="48" r="11" />
                       <circle cx="48" cy="124" r="11" /><circle cx="48" cy="200" r="11" /><circle cx="124" cy="200" r="11" /><circle cx="48" cy="276" r="11" /><circle cx="124" cy="276" r="11" /><circle cx="276" cy="276" r="11" />
                       <circle cx="200" cy="48" r="11" /><circle cx="276" cy="124" r="11" /><circle cx="200" cy="200" r="11" />
                     </g>
-                    <circle cx="200" cy="124" r="13" fill="#12171c" stroke="#1fe0cd" stroke-width="3" />
-                    <circle cx="276" cy="200" r="14" fill="#12171c" stroke="#ffb02e" stroke-width="4" />
-                    <circle cx="200" cy="276" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
+                    <circle cx="200" cy="124" r="13" fill="#14212d" stroke="#35f2d0" stroke-width="3" />
+                    <circle cx="276" cy="200" r="14" fill="#14212d" stroke="#f5b84b" stroke-width="4" />
+                    <circle cx="200" cy="276" r="13" fill="#35f2d0" stroke="#0b3b37" stroke-width="2" />
                   </svg>
                   <figcaption>Right edge: only the column direction reverses.</figcaption>
                 </figure>
@@ -139,24 +139,24 @@
                   <svg class="tutorial-svg" viewBox="0 0 320 320" role="img" aria-label="Illustration: the cyan signal reaches a corner node and both movement axes reverse, sending it back inside diagonally">
                     <defs>
                       <marker id="tut-arrow-corner" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                        <path d="M0,0 L10,5 L0,10 z" fill="#1fe0cd" />
+                        <path d="M0,0 L10,5 L0,10 z" fill="#35f2d0" />
                       </marker>
                     </defs>
-                    <rect x="8" y="8" width="304" height="304" rx="14" fill="#0b0e11" stroke="#2a3641" stroke-width="2" />
-                    <line x1="200" y1="48" x2="276" y2="48" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-corner)" />
-                    <line x1="276" y1="48" x2="340" y2="-16" stroke="#8fa3b0" stroke-width="3" stroke-dasharray="7 6" />
-                    <line x1="276" y1="48" x2="200" y2="124" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-corner)" />
+                    <rect x="8" y="8" width="304" height="304" rx="14" fill="#070b10" stroke="#263746" stroke-width="2" />
+                    <line x1="200" y1="48" x2="276" y2="48" stroke="#35f2d0" stroke-width="4" marker-end="url(#tut-arrow-corner)" />
+                    <line x1="276" y1="48" x2="340" y2="-16" stroke="#8da0ad" stroke-width="3" stroke-dasharray="7 6" />
+                    <line x1="276" y1="48" x2="200" y2="124" stroke="#35f2d0" stroke-width="4" marker-end="url(#tut-arrow-corner)" />
                     <text x="284" y="26" font-size="17" font-weight="800" fill="#ff6b5e">✕</text>
-                    <text x="96" y="150" font-size="12" fill="#1fe0cd">both axes reverse</text>
-                    <g fill="#12171c" stroke="#8fa3b0" stroke-width="2">
+                    <text x="96" y="150" font-size="12" fill="#35f2d0">both axes reverse</text>
+                    <g fill="#14212d" stroke="#8da0ad" stroke-width="2">
                       <circle cx="48" cy="48" r="11" /><circle cx="124" cy="48" r="11" />
                       <circle cx="48" cy="124" r="11" /><circle cx="124" cy="124" r="11" /><circle cx="276" cy="124" r="11" />
                       <circle cx="48" cy="200" r="11" /><circle cx="124" cy="200" r="11" /><circle cx="200" cy="200" r="11" /><circle cx="276" cy="200" r="11" />
                       <circle cx="48" cy="276" r="11" /><circle cx="124" cy="276" r="11" /><circle cx="200" cy="276" r="11" /><circle cx="276" cy="276" r="11" />
                     </g>
-                    <circle cx="200" cy="48" r="13" fill="#12171c" stroke="#1fe0cd" stroke-width="3" />
-                    <circle cx="276" cy="48" r="14" fill="#12171c" stroke="#ffb02e" stroke-width="4" />
-                    <circle cx="200" cy="124" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
+                    <circle cx="200" cy="48" r="13" fill="#14212d" stroke="#35f2d0" stroke-width="3" />
+                    <circle cx="276" cy="48" r="14" fill="#14212d" stroke="#f5b84b" stroke-width="4" />
+                    <circle cx="200" cy="124" r="13" fill="#35f2d0" stroke="#0b3b37" stroke-width="2" />
                   </svg>
                   <figcaption>Corner: both axes reverse.</figcaption>
                 </figure>
@@ -174,26 +174,26 @@
               <svg class="tutorial-svg" viewBox="0 0 320 320" role="img" aria-label="Illustration: the last seen cyan node is marked, with a dashed arrow to the correct next node highlighted in cyan">
                 <defs>
                   <marker id="tut-arrow-next" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                    <path d="M0,0 L10,5 L0,10 z" fill="#1fe0cd" />
+                    <path d="M0,0 L10,5 L0,10 z" fill="#35f2d0" />
                   </marker>
                 </defs>
-                <rect x="8" y="8" width="304" height="304" rx="14" fill="#0b0e11" stroke="#2a3641" stroke-width="2" />
-                <line x1="124" y1="124" x2="200" y2="200" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-next)" />
-                <line x1="200" y1="200" x2="276" y2="200" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-next)" />
-                <line x1="276" y1="200" x2="200" y2="276" stroke="#1fe0cd" stroke-width="4" stroke-dasharray="8 6" marker-end="url(#tut-arrow-next)" />
-                <g fill="#12171c" stroke="#8fa3b0" stroke-width="2">
+                <rect x="8" y="8" width="304" height="304" rx="14" fill="#070b10" stroke="#263746" stroke-width="2" />
+                <line x1="124" y1="124" x2="200" y2="200" stroke="#35f2d0" stroke-width="4" marker-end="url(#tut-arrow-next)" />
+                <line x1="200" y1="200" x2="276" y2="200" stroke="#35f2d0" stroke-width="4" marker-end="url(#tut-arrow-next)" />
+                <line x1="276" y1="200" x2="200" y2="276" stroke="#35f2d0" stroke-width="4" stroke-dasharray="8 6" marker-end="url(#tut-arrow-next)" />
+                <g fill="#14212d" stroke="#8da0ad" stroke-width="2">
                   <circle cx="48" cy="48" r="11" /><circle cx="124" cy="48" r="11" /><circle cx="200" cy="48" r="11" /><circle cx="276" cy="48" r="11" />
                   <circle cx="48" cy="124" r="11" /><circle cx="276" cy="124" r="11" />
                   <circle cx="48" cy="200" r="11" /><circle cx="124" cy="200" r="11" />
                   <circle cx="48" cy="276" r="11" /><circle cx="124" cy="276" r="11" /><circle cx="276" cy="276" r="11" />
                 </g>
-                <circle cx="124" cy="124" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
-                <circle cx="200" cy="200" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
-                <circle cx="276" cy="200" r="14" fill="#12171c" stroke="#f2efe6" stroke-width="3" stroke-dasharray="5 4" />
-                <text x="276" y="168" font-size="12" font-weight="700" fill="#f2efe6" text-anchor="middle">last seen</text>
-                <circle class="tut-pulse" cx="200" cy="276" r="16" fill="none" stroke="#1fe0cd" stroke-width="3" />
-                <circle cx="200" cy="276" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
-                <text x="200" y="312" font-size="13" font-weight="800" fill="#1fe0cd" text-anchor="middle">NEXT — call this node</text>
+                <circle cx="124" cy="124" r="13" fill="#35f2d0" stroke="#0b3b37" stroke-width="2" />
+                <circle cx="200" cy="200" r="13" fill="#35f2d0" stroke="#0b3b37" stroke-width="2" />
+                <circle cx="276" cy="200" r="14" fill="#14212d" stroke="#f4f7f8" stroke-width="3" stroke-dasharray="5 4" />
+                <text x="276" y="168" font-size="12" font-weight="700" fill="#f4f7f8" text-anchor="middle">last seen</text>
+                <circle class="tut-pulse" cx="200" cy="276" r="16" fill="none" stroke="#35f2d0" stroke-width="3" />
+                <circle cx="200" cy="276" r="13" fill="#35f2d0" stroke="#0b3b37" stroke-width="2" />
+                <text x="200" y="312" font-size="13" font-weight="800" fill="#35f2d0" text-anchor="middle">NEXT — call this node</text>
               </svg>
               <p>
                 The signal disappears after its visible path. Call the node it
@@ -212,31 +212,31 @@
               <svg class="tutorial-svg" viewBox="0 0 320 320" role="img" aria-label="Illustration: a cyan target path and a separate amber decoy path; cyan is the target, amber is to be ignored">
                 <defs>
                   <marker id="tut-arrow-decoy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                    <path d="M0,0 L10,5 L0,10 z" fill="#ffb02e" />
+                    <path d="M0,0 L10,5 L0,10 z" fill="#f5b84b" />
                   </marker>
                   <marker id="tut-arrow-cyan4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                    <path d="M0,0 L10,5 L0,10 z" fill="#1fe0cd" />
+                    <path d="M0,0 L10,5 L0,10 z" fill="#35f2d0" />
                   </marker>
                 </defs>
-                <rect x="8" y="8" width="304" height="304" rx="14" fill="#0b0e11" stroke="#2a3641" stroke-width="2" />
-                <line x1="124" y1="48" x2="200" y2="124" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-cyan4)" />
-                <line x1="200" y1="124" x2="276" y2="200" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-cyan4)" />
-                <line x1="48" y1="276" x2="124" y2="200" stroke="#ffb02e" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#tut-arrow-decoy)" />
-                <line x1="124" y1="200" x2="124" y2="124" stroke="#ffb02e" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#tut-arrow-decoy)" />
-                <g fill="#12171c" stroke="#8fa3b0" stroke-width="2">
+                <rect x="8" y="8" width="304" height="304" rx="14" fill="#070b10" stroke="#263746" stroke-width="2" />
+                <line x1="124" y1="48" x2="200" y2="124" stroke="#35f2d0" stroke-width="4" marker-end="url(#tut-arrow-cyan4)" />
+                <line x1="200" y1="124" x2="276" y2="200" stroke="#35f2d0" stroke-width="4" marker-end="url(#tut-arrow-cyan4)" />
+                <line x1="48" y1="276" x2="124" y2="200" stroke="#f5b84b" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#tut-arrow-decoy)" />
+                <line x1="124" y1="200" x2="124" y2="124" stroke="#f5b84b" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#tut-arrow-decoy)" />
+                <g fill="#14212d" stroke="#8da0ad" stroke-width="2">
                   <circle cx="48" cy="48" r="11" /><circle cx="276" cy="48" r="11" />
                   <circle cx="48" cy="124" r="11" /><circle cx="276" cy="124" r="11" />
                   <circle cx="48" cy="200" r="11" /><circle cx="200" cy="200" r="11" />
                   <circle cx="124" cy="276" r="11" /><circle cx="200" cy="276" r="11" /><circle cx="276" cy="276" r="11" />
                 </g>
-                <circle cx="124" cy="48" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
-                <circle cx="200" cy="124" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
-                <circle cx="276" cy="200" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
-                <circle cx="48" cy="276" r="12" fill="#12171c" stroke="#ffb02e" stroke-width="3" />
-                <circle cx="124" cy="200" r="12" fill="#12171c" stroke="#ffb02e" stroke-width="3" />
-                <circle cx="124" cy="124" r="12" fill="#12171c" stroke="#ffb02e" stroke-width="3" />
-                <text x="252" y="172" font-size="13" font-weight="800" fill="#1fe0cd">CYAN = target</text>
-                <text x="56" y="312" font-size="13" font-weight="800" fill="#ffb02e">AMBER = decoy — ignore ✕</text>
+                <circle cx="124" cy="48" r="13" fill="#35f2d0" stroke="#0b3b37" stroke-width="2" />
+                <circle cx="200" cy="124" r="13" fill="#35f2d0" stroke="#0b3b37" stroke-width="2" />
+                <circle cx="276" cy="200" r="13" fill="#35f2d0" stroke="#0b3b37" stroke-width="2" />
+                <circle cx="48" cy="276" r="12" fill="#14212d" stroke="#f5b84b" stroke-width="3" />
+                <circle cx="124" cy="200" r="12" fill="#14212d" stroke="#f5b84b" stroke-width="3" />
+                <circle cx="124" cy="124" r="12" fill="#14212d" stroke="#f5b84b" stroke-width="3" />
+                <text x="252" y="172" font-size="13" font-weight="800" fill="#35f2d0">CYAN = target</text>
+                <text x="56" y="312" font-size="13" font-weight="800" fill="#f5b84b">AMBER = decoy — ignore ✕</text>
               </svg>
               <p>
                 <strong class="text-cyan">Cyan is always the primary target.</strong> Amber is a decoy:
@@ -341,10 +341,10 @@
           <p class="kicker">Local · this device</p>
           <h2 class="board-title">Leaderboard</h2>
           <ol id="board-list" class="board-list"></ol>
-          <p id="board-empty" class="board-empty">No scores yet — be the first intercept.</p>
+          <p id="board-empty" class="board-empty">No scores yet — be the first on the board.</p>
           <div class="btn-row">
-            <button id="btn-board-back" class="btn btn--primary" type="button">Back</button>
-            <button id="btn-board-play" class="btn btn--ghost" type="button">Play</button>
+            <button id="btn-board-back" class="btn btn--ghost" type="button">Back</button>
+            <button id="btn-board-play" class="btn btn--primary" type="button">Play</button>
           </div>
           <div id="admin-zone" class="admin-zone" hidden>
             <p class="admin-zone__hint">Admin — press &amp; hold to clear all local scores</p>
@@ -356,10 +356,10 @@
       <!-- ===== Spectator leaderboard route (#/leaderboard) ===== -->
       <section id="screen-spectator" class="screen hidden" aria-label="Spectator leaderboard">
         <div class="panel panel--board panel--spectator">
-          <p class="kicker">Intercept//01 · Spectator display</p>
+          <p class="kicker">Vector//01 · Spectator display</p>
           <h2 class="board-title">Leaderboard</h2>
           <ol id="spectator-list" class="board-list"></ol>
-          <p id="spectator-empty" class="board-empty">No scores yet — be the first intercept.</p>
+          <p id="spectator-empty" class="board-empty">No scores yet — be the first on the board.</p>
           <p class="fine-print">Updates live on this device · Press Esc for the game</p>
         </div>
       </section>

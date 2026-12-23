@@ -13,7 +13,7 @@ export function createGame(parentId: string, callbacks: GameCallbacks): Phaser.G
     parent: parentId,
     width: VIEW_WIDTH,
     height: VIEW_HEIGHT,
-    backgroundColor: '#0b0e11',
+    backgroundColor: '#070b10',
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,

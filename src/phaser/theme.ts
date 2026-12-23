@@ -1,8 +1,10 @@
 /**
  * Visual identity + arena layout shared by the Phaser scene and (in spirit)
- * the DOM booth screens. Original CSS/graphic direction only:
- * dark graphite, ivory text, electric cyan signal, restrained amber warnings.
- * No gradients, no external fonts — system stacks only.
+ * the DOM booth screens. VECTOR//01 direction: deep ink/graphite surfaces,
+ * ivory text, electric mint-cyan signal, controlled blue accent, amber
+ * reserved for warnings/decoys, red reserved for errors/lost integrity.
+ * No gradients, no external fonts — system stacks only. Presentation only:
+ * arena geometry below is unchanged (input mapping depends on it).
  */
 
 export const VIEW_WIDTH = 960;
@@ -16,28 +18,30 @@ export const GRID_Y = 150;
 export const ARENA_PAD = 18;
 
 export const COLORS = {
-  bg: 0x0b0e11,
-  panel: 0x12171c,
-  node: 0x141b21,
-  nodeLine: 0x2a3641,
-  nodeLineBright: 0x3d505f,
-  ivory: 0xf2efe6,
-  muted: 0x8fa3b0,
-  cyan: 0x1fe0cd,
-  cyanDim: 0x0f766e,
-  amber: 0xffb02e,
-  red: 0xff6b5e,
+  bg: 0x070b10,
+  panel: 0x101923,
+  node: 0x14212d,
+  nodeLine: 0x263746,
+  nodeLineBright: 0x385165,
+  ivory: 0xf4f7f8,
+  muted: 0x8da0ad,
+  cyan: 0x35f2d0,
+  cyanDim: 0x0d746a,
+  blue: 0x6688ff,
+  amber: 0xf5b84b,
+  red: 0xff6677,
 } as const;
 
 export const CSS = {
-  bg: '#0b0e11',
-  panel: '#12171c',
-  ivory: '#f2efe6',
-  muted: '#8fa3b0',
-  cyan: '#1fe0cd',
-  amber: '#ffb02e',
-  red: '#ff6b5e',
-  line: '#2a3641',
+  bg: '#070b10',
+  panel: '#101923',
+  ivory: '#f4f7f8',
+  muted: '#8da0ad',
+  cyan: '#35f2d0',
+  blue: '#6688ff',
+  amber: '#f5b84b',
+  red: '#ff6677',
+  line: '#263746',
 } as const;
 
 /** System font stacks only — the game must run fully offline after first load. */

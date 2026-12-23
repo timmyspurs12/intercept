@@ -1,12 +1,12 @@
 {
-  "name": "INTERCEPT//01",
-  "short_name": "INTERCEPT//01",
-  "description": "Read the movement. Call the intercept. A 75-second tactical-anticipation arcade mini-game.",
+  "name": "VECTOR//01",
+  "short_name": "VECTOR//01",
+  "description": "Read the pattern. Own the grid. A 75-second tactical prediction arcade game.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
-  "background_color": "#0b0e11",
-  "theme_color": "#0b0e11",
+  "background_color": "#070b10",
+  "theme_color": "#070b10",
   "icons": [
     {
       "src": "./icon.svg",

@@ -2,7 +2,7 @@
   "name": "intercept-01",
   "private": true,
   "version": "0.1.0",
-  "description": "INTERCEPT//01 — a 75-second tactical-anticipation arcade mini-game for event booths. Read the movement. Call the intercept.",
+  "description": "VECTOR//01 — a 75-second tactical prediction arcade game for event booths. Read the pattern. Own the grid.",
   "type": "module",
   "license": "MIT",
   "scripts": {

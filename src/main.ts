@@ -1,5 +1,5 @@
 /**
- * INTERCEPT//01 booth controller.
+ * VECTOR//01 booth controller.
  *
  * Owns the DOM screens (title/attract, results, leaderboard, spectator
  * route), session/idle behaviour and score persistence, and talks to the

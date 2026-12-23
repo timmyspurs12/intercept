@@ -735,8 +735,9 @@ test('offline reload works after the service worker caches the shell', async ({
         canvas: document.querySelector('#game-root canvas') !== null,
       };
     });
-    expect(styled.bodyBg).toBe('rgb(11, 14, 17)');
-    expect(styled.kickerColor).toBe('rgb(31, 224, 205)');
+    // VECTOR//01 palette (redesign): --bg #070b10, --cyan #35f2d0.
+    expect(styled.bodyBg).toBe('rgb(7, 11, 16)');
+    expect(styled.kickerColor).toBe('rgb(53, 242, 208)');
     expect(styled.canvas).toBe(true);
 
     // The game actually starts offline (JS wiring + scene boot).

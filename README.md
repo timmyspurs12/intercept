@@ -1,6 +1,6 @@
-# INTERCEPT//01
+# VECTOR//01
 
-**Read the movement. Call the intercept.**
+**Read the pattern. Own the grid.**
 
 A fast tactical-anticipation arcade mini-game for event booths: a signal runs
 across a 4×4 arena grid, vanishes — and you call where it goes next. One

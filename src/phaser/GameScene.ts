@@ -173,12 +173,12 @@ export class GameScene extends Phaser.Scene {
     const labelStyle: Phaser.Types.GameObjects.Text.TextStyle = {
       fontFamily: FONT_DISPLAY,
       fontSize: '13px',
-      color: '#8fa3b0',
+      color: '#8da0ad',
     };
     const valueStyle: Phaser.Types.GameObjects.Text.TextStyle = {
       fontFamily: FONT_MONO,
       fontSize: '30px',
-      color: '#f2efe6',
+      color: '#f4f7f8',
     };
 
     this.add.text(36, 22, 'SCORE', labelStyle).setDepth(4);
@@ -187,7 +187,7 @@ export class GameScene extends Phaser.Scene {
       .setDepth(4);
     this.add.text(36, 80, 'STREAK', labelStyle).setDepth(4);
     this.streakValue = this.add
-      .text(108, 74, 'x1.0', { ...valueStyle, fontSize: '22px', color: '#1fe0cd' })
+      .text(108, 74, 'x1.0', { ...valueStyle, fontSize: '22px', color: '#35f2d0' })
       .setDepth(4);
 
     this.add.text(VIEW_WIDTH / 2, 20, 'TIME', labelStyle).setOrigin(0.5, 0).setDepth(4);
@@ -205,7 +205,7 @@ export class GameScene extends Phaser.Scene {
       .text(VIEW_WIDTH / 2, 116, '', {
         fontFamily: FONT_DISPLAY,
         fontSize: '22px',
-        color: '#f2efe6',
+        color: '#f4f7f8',
         fontStyle: 'bold',
       })
       .setOrigin(0.5, 0.5)
@@ -215,7 +215,7 @@ export class GameScene extends Phaser.Scene {
       .text(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 20, '', {
         fontFamily: FONT_MONO,
         fontSize: '110px',
-        color: '#1fe0cd',
+        color: '#35f2d0',
         fontStyle: 'bold',
       })
       .setOrigin(0.5)
@@ -226,7 +226,7 @@ export class GameScene extends Phaser.Scene {
       .text(VIEW_WIDTH / 2, GRID_Y + GRID_PIXELS / 2, '', {
         fontFamily: FONT_MONO,
         fontSize: '46px',
-        color: '#1fe0cd',
+        color: '#35f2d0',
         fontStyle: 'bold',
       })
       .setOrigin(0.5)
@@ -240,7 +240,7 @@ export class GameScene extends Phaser.Scene {
         .text(c.x + CELL / 2 - 10, c.y - CELL / 2 + 7, NODE_KEY_HINTS[i] as string, {
           fontFamily: FONT_MONO,
           fontSize: '13px',
-          color: '#5c7182',
+          color: '#8da0ad',
         })
         .setOrigin(0.5, 0)
         .setDepth(2);
@@ -383,7 +383,7 @@ export class GameScene extends Phaser.Scene {
           this.phase = 'deciding';
           this.phaseTimeMs = 0;
           this.decideElapsedMs = 0;
-          this.promptText.setText('CALL THE INTERCEPT');
+          this.promptText.setText('CALL THE NEXT NODE');
         }
         break;
       case 'deciding': {
@@ -468,11 +468,11 @@ export class GameScene extends Phaser.Scene {
     this.promptText.setText('');
     this.tweens.killTweensOf(this.feedbackText);
     if (outcome.kind === 'correct') {
-      this.feedbackText.setText(`+${outcome.points}`).setColor('#1fe0cd');
+      this.feedbackText.setText(`+${outcome.points}`).setColor('#35f2d0');
     } else if (outcome.kind === 'timeout') {
-      this.feedbackText.setText('TOO LATE').setColor('#ffb02e');
+      this.feedbackText.setText('TOO LATE').setColor('#f5b84b');
     } else {
-      this.feedbackText.setText('MISS').setColor('#ffb02e');
+      this.feedbackText.setText('MISS').setColor('#ff6677');
     }
     if (this.reducedMotion) {
       // No scale-pop: same essential text feedback, gentle fade only.
@@ -565,7 +565,8 @@ export class GameScene extends Phaser.Scene {
     const w = GRID_PIXELS + ARENA_PAD * 2;
     g.lineStyle(2, COLORS.nodeLine, 0.9);
     g.strokeRoundedRect(x, y, w, w, 14);
-    g.lineStyle(3, COLORS.cyan, 0.55);
+    // Corner ticks use the controlled blue accent so frame vs signal read apart.
+    g.lineStyle(3, COLORS.blue, 0.55);
     const t = 22;
     const corners: Array<[number, number, number, number]> = [
       [x, y, 1, 1],
@@ -593,9 +594,10 @@ export class GameScene extends Phaser.Scene {
         line = COLORS.cyan;
         lineAlpha = 1;
       } else if (index === this.pickedNode && this.lastOutcome?.kind === 'wrong') {
-        fill = COLORS.amber;
+        // Red is reserved for errors; amber stays exclusive to decoys/warnings.
+        fill = COLORS.red;
         fillAlpha = 0.85;
-        line = COLORS.amber;
+        line = COLORS.red;
         lineAlpha = 1;
       }
     }
@@ -613,7 +615,7 @@ export class GameScene extends Phaser.Scene {
     if (this.phase === 'deciding' && index === this.hoverNode) {
       line = COLORS.cyan;
       lineAlpha = 1;
-      fill = 0x1a242e;
+      fill = 0x1a2b3a;
     }
     if (
       (this.phase === 'hiding' || this.phase === 'deciding' || this.phase === 'reveal') &&
@@ -765,7 +767,7 @@ export class GameScene extends Phaser.Scene {
     const mm = Math.floor(remainingSec / 60);
     const ss = String(remainingSec % 60).padStart(2, '0');
     this.timeValue.setText(`${mm}:${ss}`);
-    this.timeValue.setColor(remainingSec <= 10 && inRun ? '#ffb02e' : '#f2efe6');
+    this.timeValue.setColor(remainingSec <= 10 && inRun ? '#f5b84b' : '#f4f7f8');
     this.streakValue.setText(
       summary.currentStreak > 0
         ? `${summary.currentStreak}  x${streakMultiplier(summary.currentStreak).toFixed(1)}`
@@ -793,7 +795,7 @@ export class GameScene extends Phaser.Scene {
       const r = 10;
       const filled = i < summary.integrity;
       if (filled) g.fillStyle(COLORS.cyan, 0.95);
-      else g.fillStyle(COLORS.node, 1);
+      else g.fillStyle(COLORS.red, 0.22);
       g.beginPath();
       g.moveTo(cx, cy - r);
       g.lineTo(cx + r, cy);
@@ -801,7 +803,7 @@ export class GameScene extends Phaser.Scene {
       g.lineTo(cx - r, cy);
       g.closePath();
       g.fillPath();
-      g.lineStyle(2, filled ? COLORS.cyan : COLORS.nodeLineBright, 1);
+      g.lineStyle(2, filled ? COLORS.cyan : COLORS.red, filled ? 1 : 0.55);
       g.strokePath();
     }
 
