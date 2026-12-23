@@ -478,16 +478,27 @@ test('keyboard: repeated keydown events are ignored (auto-repeat guard)', async 
 
   // A genuine auto-repeat-shaped keydown delivered to the page during
   // deciding: the handler's repeat guard must ignore it (no score, still
-  // deciding), then a real press of the same key must score.
-  await page.evaluate((k: string) => {
+  // deciding, same challenge), then a real press of the same key must
+  // score. Dispatch and state read happen in ONE evaluate with NO fixed
+  // wait: Phaser's KeyboardManager queues the DOM event and processes it
+  // synchronously during dispatch (MANAGER_PROCESS -> KeyboardPlugin
+  // update -> ANY_KEY_DOWN -> repeat guard), so a sleep only burns the
+  // real-time deciding window and flakes under scheduling delays
+  // (Chromium 139 local acceptance). No matching synthetic keyup is
+  // needed: the game registers no addKey() captures (generic listener
+  // only), so the plugin keeps no per-key down-state to clear — and the
+  // synthetic event's keyCode is 0, mapping to no Key object anyway.
+  const afterRepeat = await page.evaluate((k: string) => {
     window.dispatchEvent(
       new KeyboardEvent('keydown', { key: k, repeat: true, bubbles: true, cancelable: true }),
     );
+    const hook = (window as unknown as { __intercept?: InterceptHook }).__intercept;
+    if (!hook) throw new Error('__intercept hook missing — load with ?test=1');
+    return hook.getState();
   }, key);
-  await page.waitForTimeout(600);
-  const afterRepeat = await debugState(page);
   expect(afterRepeat.score).toBe(0);
   expect(afterRepeat.phase).toBe('deciding');
+  expect(afterRepeat.challenge?.answer).toBe(answer);
 
   await page.keyboard.press(key);
   await waitScoreAbove(page, 0);
