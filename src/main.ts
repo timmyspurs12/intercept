@@ -18,6 +18,7 @@ import {
   entryFromRun,
   isValidTag,
   loadLeaderboard,
+  personalBestMessage,
   sanitizeTag,
   LEADERBOARD_KEY,
   type LeaderboardEntry,
@@ -649,9 +650,10 @@ function saveScore(): void {
     toast('Enter a 3-character tag (A-Z, 0-9) — or skip saving.');
     return;
   }
-  const { entries: board, persisted } = addEntryWithResult(boardStorage, entry);
+  const { persisted, outcome, savedEntry } = addEntryWithResult(boardStorage, entry);
   if (!persisted) {
-    // Storage unavailable/full/blocked: never claim the score was saved.
+    // Storage unavailable/full/blocked: never claim the score was saved
+    // (Round 18: never show a personal-best success outcome either).
     // The form stays enabled so the player can retry or skip.
     savedNote.textContent =
       'Could not save on this device — storage unavailable. Score not saved.';
@@ -660,16 +662,16 @@ function saveScore(): void {
     return;
   }
   savedNote.classList.remove('is-error');
-  highlightRunId = entry.runId;
-  const rank = board.findIndex((e) => e.runId === entry.runId);
-  savedNote.textContent =
-    rank >= 0 ? `Saved — #${rank + 1} on this device.` : 'Saved on this device.';
+  // Highlight the record now held for this tag: the new run when it was
+  // registered/updated, the retained previous best otherwise.
+  highlightRunId = savedEntry.runId;
+  savedNote.textContent = personalBestMessage(outcome, savedEntry);
   tagInput.disabled = true;
   saveButton.disabled = true;
   saveButton.textContent = 'Saved';
   $('btn-skip').classList.add('hidden');
   renderBoards();
-  toast(`Score saved${rank >= 0 ? ` — #${rank + 1} on the board` : ''}.`);
+  toast(personalBestMessage(outcome, savedEntry));
 }
 
 function skipSaving(): void {

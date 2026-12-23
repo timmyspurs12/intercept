@@ -346,6 +346,13 @@ kbd {
   outline-offset: 2px;
 }
 
+.tag-form__note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
 .saved-note {
   min-height: 1.3em;
   margin: 8px 0 0;

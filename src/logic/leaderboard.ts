@@ -16,6 +16,16 @@
  * statistic, but it is deliberately NOT part of ordering: it is sampled
  * only over correct calls, so a tiny-sample lucky median must not create
  * a leaderboard advantage (audit S9).
+ *
+ * Personal bests (Round 18): storage keeps ONE record per normalized
+ * tag — that player's personal best — for every distinct tag ever seen
+ * on this device. Records are never evicted for falling outside the
+ * displayed top 10; `loadLeaderboard()` is only the top-10 display
+ * view over the full persistent record set. A new run replaces its
+ * tag's record only when its score is strictly higher; an equal or
+ * lower score retains the previous record whole (timestamp and run ID
+ * included). This is local browser identity only — no account, server
+ * storage, or cross-device synchronisation.
  */
 import type { RunSummary } from './run';
 
@@ -36,12 +46,19 @@ export interface LeaderboardEntry {
 }
 
 export interface LeaderboardStorage {
+  /**
+   * Load ALL persistent player records (one personal best per tag),
+   * never just the displayed top 10 — truncation for display is
+   * `loadLeaderboard()`'s job. Adapters must not silently discard
+   * lower-ranked players here.
+   */
   load(): LeaderboardEntry[];
   /**
-   * Persist entries. Returns true only if the entries were actually
-   * stored; false when storage is unavailable or the write failed
-   * (quota, security/private-mode errors). Callers must not claim
-   * success to the player when this returns false.
+   * Persist entries (deduplicated to one record per tag). Returns
+   * true only if the entries were actually stored; false when
+   * storage is unavailable or the write failed (quota,
+   * security/private-mode errors). Callers must not claim success
+   * to the player when this returns false.
    */
   save(entries: readonly LeaderboardEntry[]): boolean;
   clear(): void;
@@ -101,13 +118,110 @@ export function sortEntries(
   return [...entries].sort(compareEntries).slice(0, limit);
 }
 
-/** Pure insert: returns a new sorted/truncated list containing `entry`. */
+/** Normalized copy of an entry (sanitized tag), or null if the tag is invalid. */
+function normalizedEntry(entry: LeaderboardEntry): LeaderboardEntry | null {
+  const tag = sanitizeTag(entry.tag);
+  return isValidTag(tag) ? { ...entry, tag } : null;
+}
+
+/**
+ * Collapse records to one per normalized tag, retaining each tag's
+ * highest-scoring record (score ties follow the board comparator, so
+ * the survivor is deterministic). Returns every distinct player sorted
+ * by the board ordering — NOT truncated; players outside the top 10
+ * stay in persistent storage. Legacy v1 data with repeated tags is
+ * healed by this on load/save without changing the storage key or
+ * schema.
+ */
+export function dedupeByTag(entries: readonly LeaderboardEntry[]): LeaderboardEntry[] {
+  const best = new Map<string, LeaderboardEntry>();
+  for (const raw of entries) {
+    const entry = normalizedEntry(raw);
+    if (!entry) continue;
+    const current = best.get(entry.tag);
+    if (!current || compareEntries(entry, current) < 0) best.set(entry.tag, entry);
+  }
+  return [...best.values()].sort(compareEntries);
+}
+
+export type PersonalBestOutcome = 'registered' | 'updated' | 'retained';
+
+export interface UpsertResult {
+  /** All persistent records after the upsert (one per tag, sorted, untruncated). */
+  records: LeaderboardEntry[];
+  outcome: PersonalBestOutcome;
+  tag: string;
+  /** The tag's previous best record, or null for a newly registered player. */
+  previousEntry: LeaderboardEntry | null;
+  /**
+   * The record now held for the tag: the new entry when registered or
+   * updated, the untouched previous record when retained.
+   */
+  savedEntry: LeaderboardEntry;
+}
+
+/**
+ * Pure personal-best upsert over the full record set. Existing
+ * duplicates for the tag first collapse to their highest record
+ * (legacy healing), then: no existing record → `registered`; strictly
+ * higher score → the complete new record replaces the old (`updated`);
+ * equal or lower score → the previous record is retained whole,
+ * including its timestamp and run ID (`retained`). Throws TypeError
+ * for a tag that is invalid after sanitization — callers build entries
+ * via `entryFromRun()`, which already rejects those.
+ */
+export function upsertPersonalBest(
+  entries: readonly LeaderboardEntry[],
+  entry: LeaderboardEntry,
+): UpsertResult {
+  const incoming = normalizedEntry(entry);
+  if (!incoming) {
+    throw new TypeError(`Invalid leaderboard tag: ${JSON.stringify(entry.tag)}`);
+  }
+  const existing = dedupeByTag(entries);
+  const previousEntry = existing.find((e) => e.tag === incoming.tag) ?? null;
+  if (previousEntry === null) {
+    return {
+      records: dedupeByTag([...existing, incoming]),
+      outcome: 'registered',
+      tag: incoming.tag,
+      previousEntry: null,
+      savedEntry: incoming,
+    };
+  }
+  if (incoming.score > previousEntry.score) {
+    return {
+      records: dedupeByTag([
+        ...existing.filter((e) => e.tag !== incoming.tag),
+        incoming,
+      ]),
+      outcome: 'updated',
+      tag: incoming.tag,
+      previousEntry,
+      savedEntry: incoming,
+    };
+  }
+  return {
+    records: existing,
+    outcome: 'retained',
+    tag: incoming.tag,
+    previousEntry,
+    savedEntry: previousEntry,
+  };
+}
+
+/**
+ * Pure insert: upsert `entry` as its tag's personal best and return
+ * ALL persistent records (sorted, one per tag, never truncated).
+ * Display truncation to the top 10 is `sortEntries()` /
+ * `loadLeaderboard()`'s job — persisting this result must never lose
+ * players ranked below the display cut.
+ */
 export function insertEntry(
   entries: readonly LeaderboardEntry[],
   entry: LeaderboardEntry,
-  limit: number = MAX_ENTRIES,
 ): LeaderboardEntry[] {
-  return sortEntries([...entries, entry], limit);
+  return upsertPersonalBest(entries, entry).records;
 }
 
 function isFiniteNonNegative(value: unknown): value is number {
@@ -154,7 +268,9 @@ export class MemoryLeaderboardStorage implements LeaderboardStorage {
   }
 
   save(entries: readonly LeaderboardEntry[]): boolean {
-    this.entries = entries.map((e) => ({ ...e }));
+    // Same invariant as the localStorage adapter: one record per tag,
+    // every distinct player retained (no top-10 truncation).
+    this.entries = dedupeByTag(entries);
     return true;
   }
 
@@ -182,7 +298,10 @@ export class LocalStorageLeaderboardStorage implements LeaderboardStorage {
       const valid = parsed
         .map(validateEntry)
         .filter((e): e is LeaderboardEntry => e !== null);
-      return sortEntries(valid);
+      // All persistent records, legacy duplicates collapsed to each
+      // tag's highest — deliberately NOT truncated to the top 10, so
+      // players ranked below the display cut remain recognisable.
+      return dedupeByTag(valid);
     } catch {
       return [];
     }
@@ -191,7 +310,9 @@ export class LocalStorageLeaderboardStorage implements LeaderboardStorage {
   save(entries: readonly LeaderboardEntry[]): boolean {
     if (!this.storage) return false;
     try {
-      this.storage.setItem(this.key, JSON.stringify(sortEntries(entries)));
+      // Persist every distinct player's record (deduplicated, sorted);
+      // the top-10 limit applies only to display, never to storage.
+      this.storage.setItem(this.key, JSON.stringify(dedupeByTag(entries)));
       return true;
     } catch {
       // QuotaExceededError / SecurityError (private mode, blocked
@@ -220,31 +341,78 @@ function defaultLocalStorage(): StorageLike | null {
   }
 }
 
-/** Load the current board (validated + sorted) from a store. */
+/**
+ * Load ALL persistent player records from a store (one personal best
+ * per tag, sorted, untruncated). This — not the displayed board — is
+ * the source of truth recognised on a player's return.
+ */
+export function loadPlayerRecords(storage: LeaderboardStorage): LeaderboardEntry[] {
+  return dedupeByTag(storage.load());
+}
+
+/** Load the displayed board: the top 10 persistent records, existing ordering. */
 export function loadLeaderboard(storage: LeaderboardStorage): LeaderboardEntry[] {
-  return sortEntries(storage.load());
+  return sortEntries(loadPlayerRecords(storage), MAX_ENTRIES);
 }
 
 export interface AddEntryResult {
-  /** The board as computed in memory (sorted/truncated, entry included). */
+  /** The displayed board (top 10) as computed in memory. */
   entries: LeaderboardEntry[];
-  /** True only if the board was actually persisted to storage. */
+  /** Every persistent record as computed in memory (one per tag). */
+  records: LeaderboardEntry[];
+  /** True only if the record set was actually persisted to storage. */
   persisted: boolean;
+  outcome: PersonalBestOutcome;
+  tag: string;
+  /** The tag's previous best, or null when newly registered. */
+  previousEntry: LeaderboardEntry | null;
+  /** The record now held for the tag (new record, or the retained previous one). */
+  savedEntry: LeaderboardEntry;
 }
 
 /**
- * Add one entry and persist the result, reporting whether persistence
- * actually succeeded. When `persisted` is false the in-memory board is
- * still returned for display, but nothing was stored — callers must not
- * tell the player the score was saved.
+ * Player-facing outcome line for a save attempt. Only meaningful to
+ * show as a success outcome when `persisted` is true — callers must
+ * report storage failure instead when it is false.
+ */
+export function personalBestMessage(
+  outcome: PersonalBestOutcome,
+  savedEntry: LeaderboardEntry,
+): string {
+  switch (outcome) {
+    case 'registered':
+      return 'Player registered — personal best saved.';
+    case 'updated':
+      return 'New personal best! Your record has been updated.';
+    case 'retained':
+      return `Personal best remains ${savedEntry.score}. This run did not beat it.`;
+  }
+}
+
+/**
+ * Upsert one entry as its tag's personal best and persist the full
+ * record set, reporting the outcome and whether persistence actually
+ * succeeded. The comparison runs against ALL stored records (never
+ * just the displayed top 10), so a player ranked below the display
+ * cut is still recognised. When `persisted` is false the in-memory
+ * result is still returned for display, but nothing was stored —
+ * callers must not tell the player the score was saved.
  */
 export function addEntryWithResult(
   storage: LeaderboardStorage,
   entry: LeaderboardEntry,
 ): AddEntryResult {
-  const next = insertEntry(loadLeaderboard(storage), entry);
-  const persisted = storage.save(next);
-  return { entries: next, persisted };
+  const upsert = upsertPersonalBest(loadPlayerRecords(storage), entry);
+  const persisted = storage.save(upsert.records);
+  return {
+    entries: sortEntries(upsert.records, MAX_ENTRIES),
+    records: upsert.records,
+    persisted,
+    outcome: upsert.outcome,
+    tag: upsert.tag,
+    previousEntry: upsert.previousEntry,
+    savedEntry: upsert.savedEntry,
+  };
 }
 
 /** Add one entry and persist the result. Returns the new board. */

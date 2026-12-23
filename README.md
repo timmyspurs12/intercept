@@ -48,6 +48,31 @@ by a streak multiplier (×1.0 up to ×2.0 at a 10-call streak). The results
 screen shows total score, accuracy, median call time and best streak, and
 invites an optional 3-character tag for the local leaderboard.
 
+## Player tags & personal bests
+
+- **Your tag is your local identity.** The optional 3-character tag
+  (A–Z / 0–9) entered on the results screen identifies you on this
+  device — use the same tag each session and the game recognises you.
+- **One personal best per tag.** The first save registers the tag
+  ("Player registered — personal best saved."). A later run replaces
+  your stored record only when its score is **strictly higher**
+  ("New personal best!"), and then the whole record is replaced with
+  that run's metrics. An equal or lower score leaves your previous
+  record untouched — timestamp and run included ("Personal best
+  remains …"). A tag appears at most once on the leaderboard.
+- **The board shows the top 10; storage keeps everyone.** Only the
+  ten best personal bests are displayed, but every distinct tag's
+  record is retained on the device — falling outside the top 10 never
+  deletes or forgets a player, and your best is still recognised and
+  compared next session.
+- **Local to this browser/device only.** Records live in the
+  browser's local storage (`intercept01.leaderboard.v1`) on this
+  device. There is no account, password, server storage, or
+  cross-device synchronisation, and the tag is not secure
+  authentication (anyone using this device can type it). **Clearing
+  browser/site storage removes all local records**, including the
+  displayed leaderboard and every personal best.
+
 ## Project structure
 
 ```
@@ -63,7 +88,7 @@ src/
     challenge.ts            Seeded challenges, bounce rule, difficulty ramp, decoys
     scoring.ts              Base/speed/streak scoring + response-time stats
     run.ts                  Run state machine (timer, integrity, streaks)
-    leaderboard.ts          Storage adapter interface + localStorage store, tie-breaks
+    leaderboard.ts          Storage adapter + localStorage store, tie-breaks, personal bests (one record per tag)
     *.test.ts               Vitest suites for all of the above
   phaser/
     createGame.ts           Phaser 4 bootstrap (explicit 960×640, FIT scaling)

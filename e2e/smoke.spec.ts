@@ -203,7 +203,10 @@ test('full booth loop: start, correct call, misses, results, save, persisted boa
   await page.locator('#tag-input').fill('ace');
   await expect(page.locator('#btn-save')).toBeEnabled();
   await page.locator('#btn-save').click();
-  await expect(page.locator('#saved-note')).toContainText('Saved');
+  // Round 18: a first save for a tag reports registration explicitly.
+  await expect(page.locator('#saved-note')).toContainText(
+    'Player registered — personal best saved.',
+  );
 
   await page.locator('#btn-results-board').click();
   await expect(page.locator('#board-list')).toContainText('ACE');
@@ -213,6 +216,228 @@ test('full booth loop: start, correct call, misses, results, save, persisted boa
   await expect(page.locator('#btn-board')).toBeVisible();
   await page.locator('#btn-board').click();
   await expect(page.locator('#board-list')).toContainText('ACE');
+});
+
+// ------------------------------------------- personal bests (Round 18)
+
+/**
+ * Personal-best E2E helpers. Each test plays a real run to the results
+ * screen (one correct call, then three misses — the same pattern as
+ * the full booth loop) and saves through the actual tag form. Prior
+ * player records are seeded into the real localStorage key
+ * (`intercept01.leaderboard.v1`) with the production entry shape, the
+ * same seeding approach as the spectator tests below. Run scores from
+ * one correct call are >= 100 (100 base + non-negative speed bonus),
+ * so seeds at 50 (must lose) and 999999 (must win) are deterministic;
+ * the equal-score test seeds the exact achieved score mid-results.
+ */
+interface StoredEntry {
+  tag: string;
+  score: number;
+  accuracy: number;
+  medianResponseMs: number | null;
+  bestStreak: number;
+  correct: number;
+  attempts: number;
+  endedAt: string;
+  runId: string;
+}
+
+function seedEntry(overrides: Partial<StoredEntry>): StoredEntry {
+  return {
+    tag: 'ACE',
+    score: 1000,
+    accuracy: 0.5,
+    medianResponseMs: 800,
+    bestStreak: 5,
+    correct: 10,
+    attempts: 20,
+    endedAt: '2026-12-19T12:00:00.000Z',
+    runId: 'seed-run',
+    ...overrides,
+  };
+}
+
+async function seedLeaderboard(page: Page, entries: StoredEntry[]): Promise<void> {
+  await page.evaluate((seeded: StoredEntry[]) => {
+    localStorage.setItem('intercept01.leaderboard.v1', JSON.stringify(seeded));
+  }, entries);
+  await page.reload();
+  await expect(page.locator('#btn-start')).toBeVisible();
+}
+
+async function storedRecords(page: Page): Promise<StoredEntry[]> {
+  return page.evaluate(() => {
+    const raw = localStorage.getItem('intercept01.leaderboard.v1');
+    return (raw ? JSON.parse(raw) : []) as StoredEntry[];
+  });
+}
+
+async function playToResults(page: Page): Promise<number> {
+  await page.locator('#btn-start').click();
+  const first = await waitForDeciding(page);
+  await pressNode(page, first.challenge?.answer as number);
+  await waitScoreAbove(page, 0);
+  for (let miss = 0; miss < 3; miss++) {
+    const state = await waitForDeciding(page);
+    await pressNode(page, ((state.challenge?.answer as number) + 1) % 16);
+  }
+  await expect(page.locator('#screen-results')).toBeVisible({ timeout: 15_000 });
+  return Number(await page.locator('#results-score').textContent());
+}
+
+async function saveTag(page: Page, tag: string): Promise<void> {
+  await page.locator('#tag-input').fill(tag);
+  await expect(page.locator('#btn-save')).toBeEnabled();
+  await page.locator('#btn-save').click();
+}
+
+test('personal best: new tag registration feedback, separate tags, survives reload', async ({
+  page,
+}) => {
+  await page.goto('/?test=1');
+  await seedLeaderboard(page, [seedEntry({ tag: 'XYZ', score: 5000, runId: 'seed-xyz' })]);
+
+  const score = await playToResults(page);
+  expect(score).toBeGreaterThan(0);
+  await expect(page.locator('#tag-form-note')).toContainText(
+    'Use the same 3-character tag each session to track your personal best on this device.',
+  );
+
+  await saveTag(page, 'ace');
+  await expect(page.locator('#saved-note')).toContainText(
+    'Player registered — personal best saved.',
+  );
+
+  await page.locator('#btn-results-board').click();
+  await expect(page.locator('#board-list')).toContainText('XYZ');
+  const aceRows = page.locator('#board-list li', { hasText: 'ACE' });
+  await expect(aceRows).toHaveCount(1);
+  await expect(aceRows).toContainText(String(score));
+
+  await page.reload();
+  await expect(page.locator('#btn-board')).toBeVisible();
+  await page.locator('#btn-board').click();
+  await expect(page.locator('#board-list li', { hasText: 'ACE' })).toContainText(String(score));
+});
+
+test('personal best: higher score with same tag updates the record', async ({ page }) => {
+  await page.goto('/?test=1');
+  await seedLeaderboard(page, [
+    seedEntry({ tag: 'ACE', score: 50, accuracy: 1, runId: 'seed-ace-low' }),
+  ]);
+
+  const score = await playToResults(page);
+  expect(score).toBeGreaterThan(50);
+  await saveTag(page, 'ACE');
+  await expect(page.locator('#saved-note')).toContainText(
+    'New personal best! Your record has been updated.',
+  );
+
+  const stored = await storedRecords(page);
+  expect(stored).toHaveLength(1);
+  expect(stored[0]).toMatchObject({ tag: 'ACE', score, accuracy: 0.25 });
+  expect(stored[0]?.runId).not.toBe('seed-ace-low');
+
+  await page.locator('#btn-results-board').click();
+  const aceRows = page.locator('#board-list li', { hasText: 'ACE' });
+  await expect(aceRows).toHaveCount(1);
+  await expect(aceRows).toContainText(String(score));
+});
+
+test('personal best: lower score preserves the existing best whole', async ({ page }) => {
+  await page.goto('/?test=1');
+  await seedLeaderboard(page, [
+    seedEntry({ tag: 'ACE', score: 999999, runId: 'seed-ace-best' }),
+  ]);
+
+  const score = await playToResults(page);
+  expect(score).toBeLessThan(999999);
+  await saveTag(page, 'ACE');
+  await expect(page.locator('#saved-note')).toContainText(
+    'Personal best remains 999999. This run did not beat it.',
+  );
+
+  const stored = await storedRecords(page);
+  expect(stored).toHaveLength(1);
+  expect(stored[0]).toMatchObject({ tag: 'ACE', score: 999999, runId: 'seed-ace-best' });
+
+  await page.locator('#btn-results-board').click();
+  const aceRows = page.locator('#board-list li', { hasText: 'ACE' });
+  await expect(aceRows).toHaveCount(1);
+  // Seeded metrics (50% accuracy, 10/20) prove the whole prior record
+  // was retained, not overwritten by this run's 25% / 1/4.
+  await expect(aceRows).toContainText('999999');
+  await expect(aceRows).toContainText('50%');
+  await expect(aceRows).toContainText('10/20');
+});
+
+test('personal best: equal score preserves the existing best whole', async ({ page }) => {
+  await page.goto('/?test=1');
+  await expect(page.locator('#btn-start')).toBeVisible();
+
+  const score = await playToResults(page);
+  // Seed the exact achieved score as this tag's prior best (another
+  // session's record), then save this run through the real form.
+  await page.evaluate((seeded: StoredEntry) => {
+    localStorage.setItem('intercept01.leaderboard.v1', JSON.stringify([seeded]));
+  }, seedEntry({ tag: 'ACE', score, runId: 'seeded-equal' }));
+
+  await saveTag(page, 'ACE');
+  await expect(page.locator('#saved-note')).toContainText(
+    `Personal best remains ${score}. This run did not beat it.`,
+  );
+
+  const stored = await storedRecords(page);
+  expect(stored).toHaveLength(1);
+  expect(stored[0]).toMatchObject({ tag: 'ACE', score, runId: 'seeded-equal' });
+
+  await page.locator('#btn-results-board').click();
+  const aceRows = page.locator('#board-list li', { hasText: 'ACE' });
+  await expect(aceRows).toHaveCount(1);
+  await expect(aceRows).toContainText('50%');
+  await expect(aceRows).toContainText('10/20');
+});
+
+test('personal best: player outside the visible top 10 remains stored and recognisable', async ({
+  page,
+}) => {
+  await page.goto('/?test=1');
+  const others = Array.from({ length: 11 }, (_, i) =>
+    seedEntry({
+      tag: `P${String(i).padStart(2, '0')}`,
+      score: 5000 - i * 100,
+      runId: `seed-p${i}`,
+    }),
+  );
+  await seedLeaderboard(page, [
+    ...others,
+    seedEntry({ tag: 'ACE', score: 50, runId: 'seed-ace-outside' }),
+  ]);
+
+  const score = await playToResults(page);
+  expect(score).toBeGreaterThan(50);
+  expect(score).toBeLessThan(4000);
+  await saveTag(page, 'ACE');
+  // ACE was ranked 12th (off the displayed board) yet still recognised:
+  // only a strictly higher score updates its stored record.
+  await expect(page.locator('#saved-note')).toContainText(
+    'New personal best! Your record has been updated.',
+  );
+
+  const stored = await storedRecords(page);
+  expect(stored).toHaveLength(12);
+  expect(stored.find((e) => e.tag === 'ACE')).toMatchObject({ tag: 'ACE', score });
+  expect(stored.find((e) => e.tag === 'ACE')?.runId).not.toBe('seed-ace-outside');
+
+  // Display still shows only the top 10, and ACE (score < 4000) is not
+  // among them — but its record persists across a reload regardless.
+  await page.locator('#btn-results-board').click();
+  await expect(page.locator('#board-list li')).toHaveCount(10);
+  await expect(page.locator('#board-list')).not.toContainText('ACE');
+  await page.reload();
+  const afterReload = await storedRecords(page);
+  expect(afterReload.find((e) => e.tag === 'ACE')).toMatchObject({ tag: 'ACE', score });
 });
 
 // ------------------------------------------------------- keyboard (Round 8)
