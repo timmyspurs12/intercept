@@ -1533,3 +1533,111 @@ test('responsive: tutorial works with reduced motion at portrait and landscape s
     await context.close();
   }
 });
+
+// ------------------------------------------------------ about & credits
+/**
+ * About & Credits dialog (AGPL-3.0-only licensing round): reachable
+ * from the title screen, shows creator/copyright/licence with correct
+ * links, closes via its control and Escape, usable on mobile.
+ */
+
+async function openAboutDialog(
+  browser: Browser,
+  viewport: { width: number; height: number },
+): Promise<{ context: Awaited<ReturnType<Browser['newContext']>>; page: Page }> {
+  const context = await browser.newContext({
+    viewport,
+    hasTouch: viewport.width <= 430,
+  });
+  const page = await context.newPage();
+  await markTutorialCompleted(page); // reach the title screen directly
+  await page.goto('/?test=1');
+  await expect(page.locator('#screen-title')).toBeVisible();
+  await page.locator('#btn-about').click();
+  await expect(page.locator('#about-dialog')).toBeVisible();
+  return { context, page };
+}
+
+async function aboutIsOpen(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const d = document.getElementById('about-dialog') as HTMLDialogElement | null;
+    return d?.open ?? false;
+  });
+}
+
+test('about: opening shows creator, copyright, licence notice and links', async ({ browser }) => {
+  const { context, page } = await openAboutDialog(browser, { width: 1280, height: 800 });
+  try {
+    expect(await aboutIsOpen(page)).toBe(true);
+    const dialog = page.locator('#about-dialog');
+    await expect(dialog).toContainText('VECTOR//01');
+    await expect(dialog).toContainText('Read the pattern. Own the grid.');
+    await expect(dialog).toContainText('Created by Sotonwa Oluwatimilehin Adeola');
+    await expect(dialog).toContainText('Copyright (C) 2026 Sotonwa Oluwatimilehin Adeola');
+    await expect(dialog).toContainText('AGPL-3.0-only');
+    await expect(dialog).toContainText(/without warranty/i);
+    await expect(dialog).toContainText(/Redistribution and modification are permitted/);
+    const licence = page.locator(
+      '#about-dialog a[href="https://www.gnu.org/licenses/agpl-3.0.html"]',
+    );
+    await expect(licence).toBeVisible();
+    const source = page.locator(
+      '#about-dialog a[href="https://github.com/timmyspurs12/intercept/tree/arena/653fc27d-intercept"]',
+    );
+    await expect(source).toBeVisible();
+    await expect(source).toHaveText('Source Code');
+  } finally {
+    await context.close();
+  }
+});
+
+test('about: close control closes the dialog and returns to the title screen', async ({
+  browser,
+}) => {
+  const { context, page } = await openAboutDialog(browser, { width: 1280, height: 800 });
+  try {
+    await page.locator('#btn-about-close').click();
+    await expect.poll(() => aboutIsOpen(page)).toBe(false);
+    await expect(page.locator('#about-dialog')).toBeHidden();
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#btn-start')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test('about: Escape closes the dialog', async ({ browser }) => {
+  const { context, page } = await openAboutDialog(browser, { width: 1280, height: 800 });
+  try {
+    await page.keyboard.press('Escape');
+    await expect.poll(() => aboutIsOpen(page)).toBe(false);
+    await expect(page.locator('#about-dialog')).toBeHidden();
+    // Title screen is intact and the dialog can be reopened afterwards.
+    await expect(page.locator('#btn-start')).toBeVisible();
+    await page.locator('#btn-about').click();
+    await expect.poll(() => aboutIsOpen(page)).toBe(true);
+  } finally {
+    await context.close();
+  }
+});
+
+test('about: dialog is usable at a narrow mobile viewport', async ({ browser }) => {
+  const { context, page } = await openAboutDialog(browser, { width: 360, height: 800 });
+  try {
+    const dialogBox = await page.locator('#about-dialog').boundingBox();
+    expect(dialogBox).not.toBeNull();
+    expect(dialogBox!.x).toBeGreaterThanOrEqual(0);
+    expect(dialogBox!.y).toBeGreaterThanOrEqual(0);
+    expect(dialogBox!.x + dialogBox!.width).toBeLessThanOrEqual(361);
+    expect(dialogBox!.y + dialogBox!.height).toBeLessThanOrEqual(801);
+    await expect(page.locator('#about-dialog')).toContainText(
+      'Copyright (C) 2026 Sotonwa Oluwatimilehin Adeola',
+    );
+    await expectReachable(page.locator('#btn-about-close'));
+    await expectNoHorizontalOverflow(page);
+    await page.locator('#btn-about-close').click();
+    await expect.poll(() => aboutIsOpen(page)).toBe(false);
+  } finally {
+    await context.close();
+  }
+});

@@ -746,6 +746,15 @@ function wire(): void {
   $('btn-skip').addEventListener('click', skipSaving);
   $('btn-fullscreen').addEventListener('click', () => void toggleFullscreen());
   soundButton.addEventListener('click', toggleSound);
+  // About & Credits: native modal dialog (Escape-key cancellation and
+  // focus containment are built in; the form method=dialog close button
+  // needs no handler). Guarded so unsupported browsers degrade quietly.
+  $('btn-about').addEventListener('click', () => {
+    const dialog = $('about-dialog') as HTMLDialogElement;
+    if (typeof dialog.showModal === 'function' && !dialog.open) {
+      dialog.showModal();
+    }
+  });
 
   tagInput.addEventListener('input', () => {
     const clean = sanitizeTag(tagInput.value);

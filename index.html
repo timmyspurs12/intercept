@@ -60,6 +60,10 @@
           </div>
 
           <p class="fine-print">One action to start · no account · scores stay on this device</p>
+
+          <button id="btn-about" class="btn btn--quiet btn--about" type="button">
+            About &amp; Credits
+          </button>
         </div>
       </section>
 
@@ -363,6 +367,51 @@
           <p class="fine-print">Updates live on this device · Press Esc for the game</p>
         </div>
       </section>
+
+      <!-- ===== About & Credits (licence/attribution) ===== -->
+      <dialog id="about-dialog" class="about-dialog" aria-labelledby="about-title">
+        <form method="dialog" class="about-form">
+          <div class="about-head">
+            <h2 id="about-title" class="about-title">About &amp; Credits</h2>
+            <button id="btn-about-close" class="btn btn--ghost btn--about-close" type="submit">
+              Close
+            </button>
+          </div>
+          <p class="about-name">
+            <strong>VECTOR//01</strong> — Read the pattern. Own the grid.
+          </p>
+          <p>Created by Sotonwa Oluwatimilehin Adeola.</p>
+          <p>Copyright (C) 2026 Sotonwa Oluwatimilehin Adeola.</p>
+          <p>Licence: GNU AGPL v3.0 only (AGPL-3.0-only).</p>
+          <p>
+            This program is provided as is, without warranty of any kind,
+            express or implied. You assume the entire risk as to its quality
+            and performance.
+          </p>
+          <p>
+            Redistribution and modification are permitted under AGPL-3.0-only,
+            subject to its terms — including copyleft requirements and, when
+            users interact with a modified version remotely over a network,
+            making its source code available to them.
+          </p>
+          <p>
+            <a
+              href="https://www.gnu.org/licenses/agpl-3.0.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              >GNU AGPL v3.0 licence (complete text)</a
+            >
+          </p>
+          <p>
+            <a
+              href="https://github.com/timmyspurs12/intercept/tree/arena/653fc27d-intercept"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Source Code</a
+            >
+          </p>
+        </form>
+      </dialog>
 
       <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     </div>

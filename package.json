@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "VECTOR//01 — a 75-second tactical prediction arcade game for event booths. Read the pattern. Own the grid.",
   "type": "module",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

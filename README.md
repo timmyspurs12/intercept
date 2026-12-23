@@ -180,13 +180,21 @@ in this repo deploys automatically.
 - Run the Playwright suite (incl. the offline-reload test) on a real machine
   and on target booth hardware; tune step speeds/windows from playtesting.
 - Verify touch behaviour and fullscreen kiosk mode on a tablet.
-- Replace the `[AUTHOR NAME …]` placeholder in `LICENSE`; complete the
-  JetBrains evidence + AI-workflow entry from real WebStorm sessions.
+- Complete the JetBrains evidence + AI-workflow entry from real WebStorm
+  sessions.
 - Confirm working-title clearance before publication.
 
 ## License
 
-MIT — see `LICENSE` (replace the marked author placeholder before submission).
+Copyright (C) 2026 Sotonwa Oluwatimilehin Adeola.
+
+VECTOR//01 is licensed under the GNU Affero General Public License v3.0 only
+(AGPL-3.0-only) — see `LICENSE` for the complete licence text and `COPYRIGHT`
+for the copyright notice. The software is provided without warranty of any
+kind. Redistribution and modification are permitted under the terms of
+AGPL-3.0-only, including its copyleft and network-use source-disclosure
+requirements.
+
 All third-party dependencies remain under their own licenses (Phaser, Vite,
 TypeScript, Vitest, Playwright); no third-party game IP, artwork or audio is
 used in the game itself.
