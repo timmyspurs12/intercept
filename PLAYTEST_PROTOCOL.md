@@ -37,6 +37,31 @@ Give these instructions **once, before Run 1 only**, in this order:
 you to repeat a part), (3) answer control questions only ("which key?")
 and log any explanation you had to give as assistance (§4).
 
+### In-app tutorial (Round 17 onwards)
+
+On first visit the game now automatically opens its beginner tutorial
+(4 illustrated steps + unscored practice) **before the player's first
+scored run**. Handle it consistently:
+
+- Let the first-time participant **complete or skip** the in-app
+  tutorial at their own pace. Do not coach beyond it: no extra
+  prediction tactics, bounce explanations, or "next node" hints from
+  the administrator — the tutorial itself is the only teaching. (The
+  no-coaching rule below applies unchanged; anything you do explain
+  beyond the script/tutorial is **assistance**, recorded per §4.)
+- **Record the outcome in the session header** (alongside Device
+  Category and Input Method, §2/§3): `Tutorial: completed` or
+  `Tutorial: skipped`. If the participant later reopens it via
+  **How to Play** on the title screen, note that as a replay — it is
+  not assistance unless you explained beyond the tutorial.
+- The verbatim script below remains the administrator's recap for
+  controls/goal (use it if the tutorial was skipped or the player
+  asks) — never as a substitute for letting the tutorial run, and
+  never with added prediction coaching.
+- **P01's results remain a pre-tutorial baseline.** Do not rewrite or
+  relabel them; post-tutorial participants are compared against P01
+  as baseline only.
+
 ### Verbatim script (~45 seconds)
 
 > "This is INTERCEPT. It's a 75-second game on a 4-by-4 grid.
@@ -90,7 +115,7 @@ for a different input method so the Run 1→3 learning curve stays comparable.
 | Step | Action | Timing / notes |
 |---|---|---|
 | 0 | Assign Participant ID, record device category in session header | Before any play |
-| 1 | Title screen visible. Deliver §1 instructions once | ~1 min |
+| 1 | In-app tutorial completed or skipped (record outcome in session header, §1); title screen visible. Deliver §1 instructions once | ~1 min + tutorial |
 | 2 | **Run 1 (cold):** participant starts the run themselves. Observer stays silent except for technical help. Observe with §5 sheet | Run = 75s max + countdown |
 | 3 | Results screen: observer reads & records §4 metrics immediately, before any discussion. Ask replay willingness (§4) verbatim, record answer | ~1 min |
 | 4 | Neutral prompts Q1–Q2 (Appendix A). No coaching, no strategy hints | ~1 min |

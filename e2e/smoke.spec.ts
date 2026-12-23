@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 
 /**
  * Browser smoke tests for the full booth loop. The game exposes a tiny
@@ -48,6 +48,32 @@ interface InterceptHook {
   answerCorrect: () => boolean;
   answerWrong: () => boolean;
 }
+
+/**
+ * Tutorial test setup (Round 17): the app auto-opens the tutorial on
+ * first visit (no recorded outcome). ALL pre-existing gameplay tests
+ * run against the default `page` fixture, so mark the tutorial
+ * completed before navigation to keep them testing gameplay only.
+ * Dedicated tutorial tests below bypass this by using fresh browser
+ * contexts (this beforeEach only touches the default page), so the
+ * first-visit behaviour itself is genuinely tested — tutorial
+ * behaviour is never disabled in the app under test conditions.
+ */
+const TUTORIAL_FLAG_KEY = 'intercept01.tutorial.completed.v1';
+
+async function markTutorialCompleted(page: Page): Promise<void> {
+  await page.addInitScript((key: string) => {
+    try {
+      localStorage.setItem(key, JSON.stringify({ v: 1, status: 'completed' }));
+    } catch {
+      // storage unavailable — app falls back to in-memory state
+    }
+  }, TUTORIAL_FLAG_KEY);
+}
+
+test.beforeEach(async ({ page }) => {
+  await markTutorialCompleted(page);
+});
 
 async function debugState(page: Page): Promise<DebugState> {
   // Invoke getState() INSIDE the browser: page.evaluate() serializes its
@@ -322,6 +348,9 @@ test('pointer: touchscreen tap on the correct node still scores', async ({ brows
   });
   try {
     const page = await context.newPage();
+    // Own context → no beforeEach marker; seed completed tutorial
+    // so the first-visit auto-open does not cover the Start button.
+    await markTutorialCompleted(page);
     await page.goto('http://127.0.0.1:4173/?test=1');
     // Round 15: measure the canvas box BEFORE starting, and tap
     // immediately after the deciding phase is detected. tryAnswer()
@@ -859,4 +888,174 @@ test('reduced motion: keyboard call still registers with prefers-reduced-motion 
   const deciding = await waitForDeciding(page);
   await pressNode(page, deciding.challenge?.answer as number);
   await waitScoreAbove(page, 0);
+});
+
+// ---------------------------------------------------------- tutorial (R17)
+
+/**
+ * Dedicated tutorial coverage on CLEAN first-visit contexts (the
+ * beforeEach marker above only applies to the default page fixture).
+ * Practice answer is node 4 — pinned by src/logic/tutorial.test.ts
+ * against the production nextStepState walk [6, 11, 14, 9] → 4.
+ */
+async function openFreshTutorialPage(
+  browser: Browser,
+): Promise<{ context: Awaited<ReturnType<Browser['newContext']>>; page: Page }> {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  await page.goto('/?test=1');
+  return { context, page };
+}
+
+async function gotoPractice(page: Page): Promise<void> {
+  for (let i = 0; i < 4; i++) await page.locator('#btn-tutorial-next').click();
+  await expect(page.locator('#tutorial-practice')).toBeVisible();
+  await page.waitForFunction(
+    () =>
+      document
+        .getElementById('practice-prompt')
+        ?.textContent?.includes('Which node') ?? false,
+    undefined,
+    { timeout: 10_000 },
+  );
+}
+
+test('tutorial: first visit automatically opens the tutorial (step 1)', async ({ browser }) => {
+  const { context, page } = await openFreshTutorialPage(browser);
+  try {
+    await expect(page.locator('#screen-tutorial')).toBeVisible();
+    await expect(page.locator('.tutorial-step[data-step="1"]')).toBeVisible();
+    await expect(page.locator('#tutorial-progress')).toHaveText('Step 1 of 4');
+    await expect(page.locator('#btn-tutorial-skip')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test('tutorial: navigation works (Next / Back with progress)', async ({ browser }) => {
+  const { context, page } = await openFreshTutorialPage(browser);
+  try {
+    await page.locator('#btn-tutorial-next').click();
+    await expect(page.locator('.tutorial-step[data-step="2"]')).toBeVisible();
+    await expect(page.locator('.tutorial-step[data-step="1"]')).toBeHidden();
+    await expect(page.locator('#tutorial-progress')).toHaveText('Step 2 of 4');
+    await page.locator('#btn-tutorial-back').click();
+    await expect(page.locator('.tutorial-step[data-step="1"]')).toBeVisible();
+    await expect(page.locator('#tutorial-progress')).toHaveText('Step 1 of 4');
+  } finally {
+    await context.close();
+  }
+});
+
+test('tutorial: bounce illustration and explanation appear at step 2', async ({ browser }) => {
+  const { context, page } = await openFreshTutorialPage(browser);
+  try {
+    await page.locator('#btn-tutorial-next').click();
+    const step2 = page.locator('.tutorial-step[data-step="2"]');
+    await expect(step2).toBeVisible();
+    await expect(step2.locator('svg').first()).toBeVisible();
+    await expect(step2).toContainText(/reverses/);
+    await expect(step2).toContainText(/both axes reverse/);
+    await expect(step2).toContainText(/Right edge/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('tutorial: skip records the outcome and does not reopen on return', async ({ browser }) => {
+  const { context, page } = await openFreshTutorialPage(browser);
+  try {
+    await page.locator('#btn-tutorial-skip').click();
+    await expect(page.locator('#screen-tutorial')).toBeHidden();
+    await expect(page.locator('#screen-title')).toBeVisible();
+    const flag = await page.evaluate(() =>
+      localStorage.getItem('intercept01.tutorial.completed.v1'),
+    );
+    expect(flag).toContain('skipped');
+    await page.reload();
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#screen-tutorial')).toBeHidden();
+  } finally {
+    await context.close();
+  }
+});
+
+test('tutorial: completing practice enables the real start action (no auto-start)', async ({
+  browser,
+}) => {
+  const { context, page } = await openFreshTutorialPage(browser);
+  try {
+    await gotoPractice(page);
+    await page.locator('.practice-node[data-node="4"]').click();
+    await expect(page.locator('#practice-feedback')).toContainText('Correct');
+    await expect(page.locator('#tutorial-done')).toBeVisible();
+    // No scored run was auto-started by completing the tutorial.
+    const state = await debugState(page);
+    expect(state.phase).toBe('attract');
+    expect(state.score).toBe(0);
+    await page.locator('#btn-tutorial-start').click();
+    await expect(page.locator('#screen-tutorial')).toBeHidden();
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#btn-start')).toBeVisible();
+    // Returning visit: completed tutorial does not auto-reopen.
+    await page.reload();
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect(page.locator('#screen-tutorial')).toBeHidden();
+  } finally {
+    await context.close();
+  }
+});
+
+test('tutorial: practice rejects wrong answers with help, accepts correct — without scoring', async ({
+  browser,
+}) => {
+  const { context, page } = await openFreshTutorialPage(browser);
+  try {
+    await gotoPractice(page);
+    // Wrong: node 9 is the LAST shown node — must be rejected with
+    // the "one step further" explanation, and nothing is scored.
+    await page.locator('.practice-node[data-node="9"]').click();
+    await expect(page.locator('#practice-feedback')).toContainText(/last node/);
+    let state = await debugState(page);
+    expect(state.score).toBe(0);
+    expect(state.phase).toBe('attract');
+    // Correct next node (after the wall bounce): accepted.
+    await page.locator('.practice-node[data-node="4"]').click();
+    await expect(page.locator('#practice-feedback')).toContainText('Correct');
+    state = await debugState(page);
+    expect(state.score).toBe(0);
+    expect(state.phase).toBe('attract');
+    const stored = await page.evaluate(() =>
+      localStorage.getItem('intercept01.leaderboard.v1'),
+    );
+    expect(stored).toBeNull();
+  } finally {
+    await context.close();
+  }
+});
+
+test('tutorial: How to Play manually reopens the tutorial without touching stored data', async ({
+  browser,
+}) => {
+  const { context, page } = await openFreshTutorialPage(browser);
+  try {
+    // Dismiss the first-visit tutorial, then reopen it manually.
+    await page.locator('#btn-tutorial-skip').click();
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await page.locator('#btn-howto').click();
+    await expect(page.locator('#screen-tutorial')).toBeVisible();
+    await expect(page.locator('.tutorial-step[data-step="1"]')).toBeVisible();
+    // Reopening must not clear leaderboard data: storage (still
+    // empty here) is untouched apart from the tutorial flag.
+    const stored = await page.evaluate(() =>
+      localStorage.getItem('intercept01.leaderboard.v1'),
+    );
+    expect(stored).toBeNull();
+    const flag = await page.evaluate(() =>
+      localStorage.getItem('intercept01.tutorial.completed.v1'),
+    );
+    expect(flag).toContain('skipped');
+  } finally {
+    await context.close();
+  }
 });

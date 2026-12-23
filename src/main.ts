@@ -24,6 +24,11 @@ import {
 } from './logic/leaderboard';
 import type { RunSummary } from './logic/run';
 import { StartGate, enterShouldStartRun } from './logic/startGate';
+import {
+  buildPracticeExample,
+  loadTutorialStatus,
+  recordTutorialOutcome,
+} from './logic/tutorial';
 
 /** Auto-return timings for unattended booth operation (ms). */
 const RESULTS_IDLE_MS = 30_000;
@@ -112,6 +117,8 @@ function showScreen(name: 'title' | 'results' | 'board' | 'none'): void {
   titleScreen.classList.toggle('hidden', name !== 'title');
   resultsScreen.classList.toggle('hidden', name !== 'results');
   boardScreen.classList.toggle('hidden', name !== 'board');
+  // Tutorial manages its own visibility (openTutorial/closeTutorial).
+  tutorialScreen.classList.add('hidden');
   if (!isSpectatorRoute()) spectatorScreen.classList.add('hidden');
 }
 
@@ -212,6 +219,267 @@ function toast(message: string, ms = 2800): void {
     el.hidden = false;
     scheduleToastHide();
   }
+}
+
+// ------------------------------------------------------------ tutorial (R17)
+
+/**
+ * Beginner tutorial: 4 illustrated steps + unscored guided practice.
+ * Opens automatically on first visit (no recorded outcome), can be
+ * reopened anytime via "How to Play" on the title screen, and never
+ * touches leaderboard/score storage. Completing practice (or
+ * skipping) records the outcome and returns to the title screen —
+ * a scored run is never auto-started.
+ */
+const tutorialScreen = $('screen-tutorial');
+const tutorialStepsEl = $('tutorial-steps');
+const tutorialStepEls = Array.from(
+  document.querySelectorAll<HTMLElement>('.tutorial-step'),
+);
+const tutorialPracticeEl = $('tutorial-practice');
+const tutorialDoneEl = $('tutorial-done');
+const tutorialNavEl = $('tutorial-nav');
+const tutorialProgressEl = $('tutorial-progress');
+const btnTutorialBack = $<HTMLButtonElement>('btn-tutorial-back');
+const btnTutorialNext = $<HTMLButtonElement>('btn-tutorial-next');
+const btnTutorialSkip = $<HTMLButtonElement>('btn-tutorial-skip');
+const practiceGridEl = $('practice-grid');
+const practicePromptEl = $('practice-prompt');
+const practiceFeedbackEl = $('practice-feedback');
+
+const PRACTICE_KEYS = '1234qwerasdfzxcv';
+const practiceExample = buildPracticeExample();
+
+type TutorialView = 'steps' | 'practice' | 'done';
+let tutorialView: TutorialView = 'steps';
+let tutorialStep = 1;
+let practiceTimers: number[] = [];
+let practiceAnswering = false;
+let practiceDone = false;
+let practiceKeyboardAttached = false;
+
+function renderTutorialView(): void {
+  tutorialStepsEl.hidden = tutorialView !== 'steps';
+  tutorialPracticeEl.hidden = tutorialView !== 'practice';
+  tutorialDoneEl.hidden = tutorialView !== 'done';
+  tutorialNavEl.classList.toggle('hidden', tutorialView !== 'steps');
+  btnTutorialSkip.hidden = tutorialView === 'done';
+  if (tutorialView === 'steps') {
+    for (const el of tutorialStepEls) {
+      el.hidden = el.dataset.step !== String(tutorialStep);
+    }
+    tutorialProgressEl.textContent = `Step ${tutorialStep} of 4`;
+    btnTutorialBack.classList.toggle('hidden', tutorialStep === 1);
+    btnTutorialNext.textContent = tutorialStep < 4 ? 'Next' : 'Try practice';
+  } else if (tutorialView === 'practice') {
+    tutorialProgressEl.textContent = 'Practice — unscored';
+  } else {
+    tutorialProgressEl.textContent = 'Tutorial complete';
+  }
+}
+
+function openTutorial(): void {
+  stopPractice();
+  tutorialView = 'steps';
+  tutorialStep = 1;
+  showScreen('none');
+  tutorialScreen.classList.remove('hidden');
+  renderTutorialView();
+  btnTutorialNext.focus();
+}
+
+function closeTutorial(): void {
+  stopPractice();
+  tutorialScreen.classList.add('hidden');
+  showScreen('title');
+  $('btn-start').focus();
+}
+
+function skipTutorial(): void {
+  recordTutorialOutcome('skipped');
+  closeTutorial();
+}
+
+function tutorialNext(): void {
+  if (tutorialView !== 'steps') return;
+  if (tutorialStep < 4) {
+    tutorialStep += 1;
+    renderTutorialView();
+    btnTutorialNext.focus();
+  } else {
+    tutorialView = 'practice';
+    renderTutorialView();
+    startPractice();
+  }
+}
+
+function tutorialBack(): void {
+  if (tutorialView === 'steps' && tutorialStep > 1) {
+    tutorialStep -= 1;
+    renderTutorialView();
+    btnTutorialNext.focus();
+  } else if (tutorialView === 'practice') {
+    stopPractice();
+    tutorialView = 'steps';
+    tutorialStep = 4;
+    renderTutorialView();
+    btnTutorialNext.focus();
+  }
+}
+
+// ------------------------------------------------------ tutorial practice
+
+function practiceButtons(): HTMLButtonElement[] {
+  return Array.from(
+    practiceGridEl.querySelectorAll<HTMLButtonElement>('.practice-node'),
+  );
+}
+
+function buildPracticeGrid(): void {
+  practiceGridEl.replaceChildren();
+  for (let node = 0; node < 16; node++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'practice-node';
+    btn.dataset.node = String(node);
+    btn.disabled = true;
+    btn.setAttribute(
+      'aria-label',
+      `Node ${node + 1}, key ${PRACTICE_KEYS.charAt(node).toUpperCase()}`,
+    );
+    btn.textContent = PRACTICE_KEYS.charAt(node).toUpperCase();
+    btn.addEventListener('click', () => answerPractice(node));
+    practiceGridEl.appendChild(btn);
+  }
+}
+
+function later(ms: number, fn: () => void): void {
+  practiceTimers.push(window.setTimeout(fn, ms));
+}
+
+function clearPracticeTimers(): void {
+  for (const id of practiceTimers) window.clearTimeout(id);
+  practiceTimers = [];
+}
+
+function handlePracticeKey(event: KeyboardEvent): void {
+  if (!practiceAnswering || practiceDone) return;
+  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+  const idx = PRACTICE_KEYS.indexOf(event.key.toLowerCase());
+  if (idx >= 0) answerPractice(idx);
+}
+
+function attachPracticeKeyboard(): void {
+  if (practiceKeyboardAttached) return;
+  document.addEventListener('keydown', handlePracticeKey);
+  practiceKeyboardAttached = true;
+}
+
+function stopPractice(): void {
+  clearPracticeTimers();
+  practiceAnswering = false;
+  if (practiceKeyboardAttached) {
+    document.removeEventListener('keydown', handlePracticeKey);
+    practiceKeyboardAttached = false;
+  }
+}
+
+function markShown(node: number, order: number, isLast: boolean): void {
+  const btn = practiceButtons()[node];
+  if (!btn) return;
+  btn.classList.add('is-shown');
+  if (isLast) btn.classList.add('is-last');
+  const badge = document.createElement('span');
+  badge.className = 'practice-badge';
+  badge.setAttribute('aria-hidden', 'true');
+  badge.textContent = String(order);
+  btn.appendChild(badge);
+}
+
+function clearShownPath(): void {
+  for (const btn of practiceButtons()) {
+    btn.classList.remove('is-shown', 'is-last');
+    btn.querySelector('.practice-badge')?.remove();
+  }
+}
+
+function setPracticePrompt(text: string): void {
+  practicePromptEl.textContent = text;
+}
+
+function setPracticeFeedback(text: string, kind: '' | 'good' | 'hint'): void {
+  practiceFeedbackEl.textContent = text;
+  practiceFeedbackEl.className =
+    kind === '' ? 'practice-feedback' : `practice-feedback is-${kind}`;
+}
+
+function playPracticePath(): void {
+  stopPractice();
+  for (const btn of practiceButtons()) {
+    btn.classList.remove('is-shown', 'is-last', 'is-wrong', 'is-correct');
+    btn.querySelector('.practice-badge')?.remove();
+    btn.disabled = true;
+  }
+  setPracticeFeedback('', '');
+  setPracticePrompt('Watch the cyan signal…');
+  const { shown } = practiceExample;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finishPath = (): void => {
+    clearShownPath();
+    setPracticePrompt('Which node comes next? Click, tap, or press its key.');
+    for (const btn of practiceButtons()) btn.disabled = false;
+    practiceAnswering = true;
+    attachPracticeKeyboard();
+    practiceButtons()[practiceExample.answer]?.focus();
+  };
+  if (reduced) {
+    shown.forEach((node, i) => markShown(node, i + 1, i === shown.length - 1));
+    later(1100, finishPath);
+  } else {
+    shown.forEach((node, i) => {
+      later(i * 550, () => markShown(node, i + 1, i === shown.length - 1));
+    });
+    later(shown.length * 550 + 700, finishPath);
+  }
+}
+
+function startPractice(): void {
+  buildPracticeGrid();
+  practiceDone = false;
+  playPracticePath();
+}
+
+function answerPractice(node: number): void {
+  if (!practiceAnswering || practiceDone) return;
+  const btn = practiceButtons()[node];
+  if (!btn) return;
+  if (node === practiceExample.answer) {
+    practiceDone = true;
+    practiceAnswering = false;
+    btn.classList.add('is-correct');
+    setPracticeFeedback(
+      'Correct! You predicted the bounce and called the next node. Practice is unscored — no points, no integrity lost.',
+      'good',
+    );
+    recordTutorialOutcome('completed');
+    stopPractice();
+    for (const b of practiceButtons()) b.disabled = true;
+    later(1100, () => {
+      tutorialView = 'done';
+      renderTutorialView();
+      $('btn-tutorial-start').focus();
+    });
+    return;
+  }
+  btn.classList.add('is-wrong');
+  const lastShown = practiceExample.shown[practiceExample.shown.length - 1];
+  setPracticeFeedback(
+    node === lastShown
+      ? 'That was the last node you saw — the signal vanishes, then you call the NEXT node it would reach. Try one step further.'
+      : 'Not quite — follow the direction of travel, and remember it bounces back inside when it hits a wall. Try again!',
+    'hint',
+  );
+  later(800, () => btn.classList.remove('is-wrong'));
 }
 
 // -------------------------------------------------------------------- boards
@@ -459,6 +727,14 @@ async function toggleFullscreen(): Promise<void> {
 
 function wire(): void {
   $('btn-start').addEventListener('click', () => void startRun());
+  $('btn-howto').addEventListener('click', () => openTutorial());
+  btnTutorialSkip.addEventListener('click', skipTutorial);
+  btnTutorialBack.addEventListener('click', tutorialBack);
+  btnTutorialNext.addEventListener('click', tutorialNext);
+  $('btn-practice-replay').addEventListener('click', () => {
+    if (tutorialView === 'practice' && !practiceDone) playPracticePath();
+  });
+  $('btn-tutorial-start').addEventListener('click', () => closeTutorial());
   $('btn-board').addEventListener('click', () => openBoard('title'));
   $('btn-results-board').addEventListener('click', () => openBoard('results'));
   $('btn-board-back').addEventListener('click', closeBoard);
@@ -597,4 +873,9 @@ refreshSoundButton();
 renderBoards();
 if (!isSpectatorRoute()) ensureGame();
 applyRoute();
+// First visit (no recorded outcome): teach before the first scored
+// run. Returning players are never interrupted automatically.
+if (!isSpectatorRoute() && loadTutorialStatus() === null) {
+  openTutorial();
+}
 registerServiceWorker();

@@ -51,6 +51,7 @@
           </button>
 
           <div class="btn-row">
+            <button id="btn-howto" class="btn btn--ghost" type="button">How to Play</button>
             <button id="btn-board" class="btn btn--ghost" type="button">Leaderboard</button>
             <button id="btn-sound" class="btn btn--ghost" type="button" aria-pressed="false">
               Sound: on
@@ -59,6 +60,221 @@
           </div>
 
           <p class="fine-print">One action to start · no account · scores stay on this device</p>
+        </div>
+      </section>
+
+      <!-- ===== Beginner tutorial (first visit / How to Play) ===== -->
+      <section id="screen-tutorial" class="screen hidden" aria-label="Tutorial">
+        <div class="panel panel--tutorial">
+          <div class="tutorial-head">
+            <p class="tutorial-progress" id="tutorial-progress" aria-live="polite">Step 1 of 4</p>
+            <button id="btn-tutorial-skip" class="btn btn--quiet" type="button">Skip tutorial</button>
+          </div>
+
+          <div id="tutorial-steps">
+            <!-- Step 1: track the signal -->
+            <div class="tutorial-step" data-step="1">
+              <h2 class="tutorial-title">Track the cyan signal</h2>
+              <svg class="tutorial-svg" viewBox="0 0 320 320" role="img" aria-label="Illustration: a cyan signal moving diagonally through numbered positions 1 to 4 on a 4 by 4 grid">
+                <defs>
+                  <marker id="tut-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" fill="#1fe0cd" />
+                  </marker>
+                </defs>
+                <rect x="8" y="8" width="304" height="304" rx="14" fill="#0b0e11" stroke="#2a3641" stroke-width="2" />
+                <line x1="48" y1="48" x2="124" y2="124" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-cyan)" />
+                <line x1="124" y1="124" x2="200" y2="200" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-cyan)" />
+                <line x1="200" y1="200" x2="276" y2="276" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-cyan)" />
+                <g fill="#12171c" stroke="#8fa3b0" stroke-width="2">
+                  <circle cx="48" cy="124" r="11" /><circle cx="124" cy="48" r="11" /><circle cx="200" cy="48" r="11" /><circle cx="276" cy="48" r="11" />
+                  <circle cx="48" cy="200" r="11" /><circle cx="276" cy="124" r="11" /><circle cx="48" cy="276" r="11" /><circle cx="124" cy="276" r="11" /><circle cx="200" cy="276" r="11" />
+                </g>
+                <g fill="#1fe0cd" stroke="#0b3b37" stroke-width="2">
+                  <circle cx="48" cy="48" r="13" /><circle cx="124" cy="124" r="13" /><circle cx="200" cy="200" r="13" /><circle cx="276" cy="276" r="13" />
+                </g>
+                <g font-family="monospace" font-size="13" font-weight="700" fill="#04211d" text-anchor="middle">
+                  <text x="48" y="53">1</text><text x="124" y="129">2</text><text x="200" y="205">3</text><text x="276" y="281">4</text>
+                </g>
+              </svg>
+              <p>
+                The grid has <strong>16 nodes</strong> in a 4×4 layout. The
+                <strong class="text-cyan">cyan signal</strong> moves <strong>one node at a time</strong> —
+                horizontally, vertically or diagonally.
+              </p>
+              <p>Watch its sequence of positions. That sequence is the pattern you will predict.</p>
+            </div>
+
+            <!-- Step 2: wall bounces -->
+            <div class="tutorial-step" data-step="2" hidden>
+              <h2 class="tutorial-title">Walls make it bounce</h2>
+              <div class="tutorial-bounce-row">
+                <figure class="tutorial-figure">
+                  <svg class="tutorial-svg" viewBox="0 0 320 320" role="img" aria-label="Illustration: the cyan signal reaches the right-hand wall node, would leave the grid, then reflects back inside">
+                    <defs>
+                      <marker id="tut-arrow-edge" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M0,0 L10,5 L0,10 z" fill="#1fe0cd" />
+                      </marker>
+                    </defs>
+                    <rect x="8" y="8" width="304" height="304" rx="14" fill="#0b0e11" stroke="#2a3641" stroke-width="2" />
+                    <line x1="306" y1="8" x2="306" y2="312" stroke="#ffb02e" stroke-width="6" opacity="0.85" />
+                    <text x="298" y="30" font-size="12" font-weight="700" fill="#ffb02e" text-anchor="end">WALL</text>
+                    <line x1="200" y1="124" x2="276" y2="200" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-edge)" />
+                    <line x1="276" y1="200" x2="352" y2="276" stroke="#8fa3b0" stroke-width="3" stroke-dasharray="7 6" />
+                    <line x1="276" y1="200" x2="200" y2="276" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-edge)" />
+                    <text x="312" y="262" font-size="17" font-weight="800" fill="#ff6b5e">✕</text>
+                    <text x="232" y="252" font-size="12" fill="#8fa3b0">would exit</text>
+                    <text x="118" y="296" font-size="12" fill="#1fe0cd">reflects back inside</text>
+                    <g fill="#12171c" stroke="#8fa3b0" stroke-width="2">
+                      <circle cx="48" cy="48" r="11" /><circle cx="124" cy="48" r="11" /><circle cx="276" cy="48" r="11" />
+                      <circle cx="48" cy="124" r="11" /><circle cx="48" cy="200" r="11" /><circle cx="124" cy="200" r="11" /><circle cx="48" cy="276" r="11" /><circle cx="124" cy="276" r="11" /><circle cx="276" cy="276" r="11" />
+                      <circle cx="200" cy="48" r="11" /><circle cx="276" cy="124" r="11" /><circle cx="200" cy="200" r="11" />
+                    </g>
+                    <circle cx="200" cy="124" r="13" fill="#12171c" stroke="#1fe0cd" stroke-width="3" />
+                    <circle cx="276" cy="200" r="14" fill="#12171c" stroke="#ffb02e" stroke-width="4" />
+                    <circle cx="200" cy="276" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
+                  </svg>
+                  <figcaption>Right edge: only the column direction reverses.</figcaption>
+                </figure>
+                <figure class="tutorial-figure">
+                  <svg class="tutorial-svg" viewBox="0 0 320 320" role="img" aria-label="Illustration: the cyan signal reaches a corner node and both movement axes reverse, sending it back inside diagonally">
+                    <defs>
+                      <marker id="tut-arrow-corner" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M0,0 L10,5 L0,10 z" fill="#1fe0cd" />
+                      </marker>
+                    </defs>
+                    <rect x="8" y="8" width="304" height="304" rx="14" fill="#0b0e11" stroke="#2a3641" stroke-width="2" />
+                    <line x1="200" y1="48" x2="276" y2="48" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-corner)" />
+                    <line x1="276" y1="48" x2="340" y2="-16" stroke="#8fa3b0" stroke-width="3" stroke-dasharray="7 6" />
+                    <line x1="276" y1="48" x2="200" y2="124" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-corner)" />
+                    <text x="284" y="26" font-size="17" font-weight="800" fill="#ff6b5e">✕</text>
+                    <text x="96" y="150" font-size="12" fill="#1fe0cd">both axes reverse</text>
+                    <g fill="#12171c" stroke="#8fa3b0" stroke-width="2">
+                      <circle cx="48" cy="48" r="11" /><circle cx="124" cy="48" r="11" />
+                      <circle cx="48" cy="124" r="11" /><circle cx="124" cy="124" r="11" /><circle cx="276" cy="124" r="11" />
+                      <circle cx="48" cy="200" r="11" /><circle cx="124" cy="200" r="11" /><circle cx="200" cy="200" r="11" /><circle cx="276" cy="200" r="11" />
+                      <circle cx="48" cy="276" r="11" /><circle cx="124" cy="276" r="11" /><circle cx="200" cy="276" r="11" /><circle cx="276" cy="276" r="11" />
+                    </g>
+                    <circle cx="200" cy="48" r="13" fill="#12171c" stroke="#1fe0cd" stroke-width="3" />
+                    <circle cx="276" cy="48" r="14" fill="#12171c" stroke="#ffb02e" stroke-width="4" />
+                    <circle cx="200" cy="124" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
+                  </svg>
+                  <figcaption>Corner: both axes reverse.</figcaption>
+                </figure>
+              </div>
+              <p>
+                If a step would leave the grid, the direction <strong>on that axis reverses</strong> —
+                on a diagonal edge bounce each axis reverses independently, and on a corner bounce
+                <strong>both axes reverse</strong>. The signal continues moving inside the grid.
+              </p>
+            </div>
+
+            <!-- Step 3: call the next node -->
+            <div class="tutorial-step" data-step="3" hidden>
+              <h2 class="tutorial-title">Call the NEXT node</h2>
+              <svg class="tutorial-svg" viewBox="0 0 320 320" role="img" aria-label="Illustration: the last seen cyan node is marked, with a dashed arrow to the correct next node highlighted in cyan">
+                <defs>
+                  <marker id="tut-arrow-next" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" fill="#1fe0cd" />
+                  </marker>
+                </defs>
+                <rect x="8" y="8" width="304" height="304" rx="14" fill="#0b0e11" stroke="#2a3641" stroke-width="2" />
+                <line x1="124" y1="124" x2="200" y2="200" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-next)" />
+                <line x1="200" y1="200" x2="276" y2="200" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-next)" />
+                <line x1="276" y1="200" x2="200" y2="276" stroke="#1fe0cd" stroke-width="4" stroke-dasharray="8 6" marker-end="url(#tut-arrow-next)" />
+                <g fill="#12171c" stroke="#8fa3b0" stroke-width="2">
+                  <circle cx="48" cy="48" r="11" /><circle cx="124" cy="48" r="11" /><circle cx="200" cy="48" r="11" /><circle cx="276" cy="48" r="11" />
+                  <circle cx="48" cy="124" r="11" /><circle cx="276" cy="124" r="11" />
+                  <circle cx="48" cy="200" r="11" /><circle cx="124" cy="200" r="11" />
+                  <circle cx="48" cy="276" r="11" /><circle cx="124" cy="276" r="11" /><circle cx="276" cy="276" r="11" />
+                </g>
+                <circle cx="124" cy="124" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
+                <circle cx="200" cy="200" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
+                <circle cx="276" cy="200" r="14" fill="#12171c" stroke="#f2efe6" stroke-width="3" stroke-dasharray="5 4" />
+                <text x="276" y="168" font-size="12" font-weight="700" fill="#f2efe6" text-anchor="middle">last seen</text>
+                <circle class="tut-pulse" cx="200" cy="276" r="16" fill="none" stroke="#1fe0cd" stroke-width="3" />
+                <circle cx="200" cy="276" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
+                <text x="200" y="312" font-size="13" font-weight="800" fill="#1fe0cd" text-anchor="middle">NEXT — call this node</text>
+              </svg>
+              <p>
+                The signal disappears after its visible path. Call the node it
+                <strong>would reach next</strong> — never the last node where you saw it.
+              </p>
+              <p>
+                Call by <strong>mouse click</strong>, <strong>touchscreen tap</strong>, or the
+                <strong>keyboard key printed on the node</strong>
+                (<kbd>1</kbd>–<kbd>4</kbd> <kbd>QWER</kbd> <kbd>ASDF</kbd> <kbd>ZXCV</kbd>).
+              </p>
+            </div>
+
+            <!-- Step 4: ignore the decoy + run summary -->
+            <div class="tutorial-step" data-step="4" hidden>
+              <h2 class="tutorial-title">Ignore the amber decoy</h2>
+              <svg class="tutorial-svg" viewBox="0 0 320 320" role="img" aria-label="Illustration: a cyan target path and a separate amber decoy path; cyan is the target, amber is to be ignored">
+                <defs>
+                  <marker id="tut-arrow-decoy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" fill="#ffb02e" />
+                  </marker>
+                  <marker id="tut-arrow-cyan4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" fill="#1fe0cd" />
+                  </marker>
+                </defs>
+                <rect x="8" y="8" width="304" height="304" rx="14" fill="#0b0e11" stroke="#2a3641" stroke-width="2" />
+                <line x1="124" y1="48" x2="200" y2="124" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-cyan4)" />
+                <line x1="200" y1="124" x2="276" y2="200" stroke="#1fe0cd" stroke-width="4" marker-end="url(#tut-arrow-cyan4)" />
+                <line x1="48" y1="276" x2="124" y2="200" stroke="#ffb02e" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#tut-arrow-decoy)" />
+                <line x1="124" y1="200" x2="124" y2="124" stroke="#ffb02e" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#tut-arrow-decoy)" />
+                <g fill="#12171c" stroke="#8fa3b0" stroke-width="2">
+                  <circle cx="48" cy="48" r="11" /><circle cx="276" cy="48" r="11" />
+                  <circle cx="48" cy="124" r="11" /><circle cx="276" cy="124" r="11" />
+                  <circle cx="48" cy="200" r="11" /><circle cx="200" cy="200" r="11" />
+                  <circle cx="124" cy="276" r="11" /><circle cx="200" cy="276" r="11" /><circle cx="276" cy="276" r="11" />
+                </g>
+                <circle cx="124" cy="48" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
+                <circle cx="200" cy="124" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
+                <circle cx="276" cy="200" r="13" fill="#1fe0cd" stroke="#0b3b37" stroke-width="2" />
+                <circle cx="48" cy="276" r="12" fill="#12171c" stroke="#ffb02e" stroke-width="3" />
+                <circle cx="124" cy="200" r="12" fill="#12171c" stroke="#ffb02e" stroke-width="3" />
+                <circle cx="124" cy="124" r="12" fill="#12171c" stroke="#ffb02e" stroke-width="3" />
+                <text x="252" y="172" font-size="13" font-weight="800" fill="#1fe0cd">CYAN = target</text>
+                <text x="56" y="312" font-size="13" font-weight="800" fill="#ffb02e">AMBER = decoy — ignore ✕</text>
+              </svg>
+              <p>
+                <strong class="text-cyan">Cyan is always the primary target.</strong> Amber is a decoy:
+                predict the cyan signal's next position, never the amber one's.
+              </p>
+              <ul class="tutorial-summary">
+                <li><strong>75 seconds</strong> per run</li>
+                <li><strong>3 integrity</strong> — a wrong call or timeout costs 1</li>
+                <li><strong>Correct calls score</strong> — faster calls and streaks earn more</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Interactive unscored practice -->
+          <div id="tutorial-practice" class="tutorial-practice" hidden>
+            <h2 class="tutorial-title">Practice — unscored</h2>
+            <p id="practice-prompt" class="practice-prompt" aria-live="polite">Watch the cyan signal…</p>
+            <div id="practice-grid" class="practice-grid" role="group" aria-label="Practice grid — choose the next node"></div>
+            <p id="practice-feedback" class="practice-feedback" role="status" aria-live="polite"></p>
+            <div class="btn-row">
+              <button id="btn-practice-replay" class="btn btn--ghost" type="button">Replay signal</button>
+            </div>
+          </div>
+
+          <!-- Completion -->
+          <div id="tutorial-done" class="tutorial-done" hidden>
+            <h2 class="tutorial-title">You're ready</h2>
+            <p>
+              Track the cyan path, expect the bounce, and call the <strong>next</strong> node.
+              Practice never affects your score — real runs are 75 seconds with 3 integrity.
+            </p>
+            <button id="btn-tutorial-start" class="btn btn--primary btn--big" type="button">Start run</button>
+          </div>
+
+          <div class="tutorial-nav" id="tutorial-nav">
+            <button id="btn-tutorial-back" class="btn btn--ghost" type="button">Back</button>
+            <button id="btn-tutorial-next" class="btn btn--primary" type="button">Next</button>
+          </div>
         </div>
       </section>
 

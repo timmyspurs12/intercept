@@ -461,6 +461,228 @@ kbd {
   text-align: center;
 }
 
+/* --------------------------------------------------------------- tutorial */
+
+.panel--tutorial {
+  width: min(94vw, 720px);
+  text-align: left;
+}
+
+.tutorial-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.tutorial-progress {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tutorial-title {
+  margin: 8px 0 6px;
+  font-size: clamp(24px, 4.5vw, 32px);
+  letter-spacing: 0.01em;
+}
+
+.tutorial-step p,
+.tutorial-practice p,
+.tutorial-done p {
+  color: var(--ivory);
+  line-height: 1.55;
+  margin: 10px 0;
+}
+
+.text-cyan {
+  color: var(--cyan);
+}
+
+.tutorial-svg {
+  display: block;
+  width: min(340px, 84vw);
+  height: auto;
+  margin: 18px auto;
+}
+
+.tutorial-bounce-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  justify-content: center;
+}
+
+.tutorial-figure {
+  margin: 0;
+  flex: 1 1 250px;
+  max-width: 340px;
+  text-align: center;
+}
+
+.tutorial-figure .tutorial-svg {
+  margin: 10px auto 4px;
+}
+
+.tutorial-figure figcaption {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.tut-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tut-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes tut-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.25;
+  }
+}
+
+.tutorial-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 14px 0 4px;
+  padding: 0;
+}
+
+.tutorial-summary li {
+  border: 1px solid var(--panel-edge);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13.5px;
+  color: var(--muted);
+  background: #0d1114;
+}
+
+.tutorial-summary strong {
+  color: var(--ivory);
+}
+
+.tutorial-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.tutorial-done {
+  text-align: center;
+}
+
+.tutorial-done .btn--big {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Practice grid */
+
+.practice-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  width: min(420px, 88vw);
+  margin: 18px auto 6px;
+}
+
+.practice-node {
+  position: relative;
+  aspect-ratio: 1;
+  min-height: 56px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 12px;
+  background: #0d1114;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.practice-node:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.practice-node:disabled {
+  cursor: default;
+}
+
+.practice-node.is-shown {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #04211d;
+}
+
+.practice-node.is-last {
+  box-shadow: inset 0 0 0 3px var(--ivory);
+}
+
+.practice-node.is-correct {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #04211d;
+  box-shadow: 0 0 0 4px rgba(31, 224, 205, 0.35);
+}
+
+.practice-node.is-wrong {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.practice-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #04211d;
+  color: var(--cyan);
+  font-size: 11px;
+  line-height: 19px;
+  text-align: center;
+}
+
+.practice-prompt {
+  text-align: center;
+  font-weight: 600;
+}
+
+.practice-feedback {
+  min-height: 52px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.practice-feedback.is-good {
+  color: var(--cyan);
+}
+
+.practice-feedback.is-hint {
+  color: var(--amber);
+}
+
 /* ------------------------------------------------------------- responsive */
 
 @media (max-width: 560px) {
