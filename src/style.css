@@ -64,16 +64,21 @@ body {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 16px;
   pointer-events: none;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .panel {
+  /* margin:auto centres the panel while keeping its top reachable: when
+     the panel is taller than the screen, the auto margins collapse to 0
+     and the screen scrolls from the very top (align-items:center would
+     clip the overflow above the scroll origin, unreachable). */
+  margin: auto;
+  min-width: 0;
   pointer-events: auto;
-  width: min(94vw, 620px);
+  width: min(620px, 100%);
   background: rgba(16, 25, 35, 0.96);
   border: 1px solid var(--panel-edge);
   border-radius: 12px;
@@ -91,7 +96,7 @@ body.is-spectator #game-root {
 }
 
 body.is-spectator .panel--spectator {
-  width: min(94vw, 760px);
+  width: min(760px, 100%);
 }
 
 .kicker {
@@ -507,8 +512,33 @@ kbd {
 /* --------------------------------------------------------------- tutorial */
 
 .panel--tutorial {
-  width: min(94vw, 720px);
+  width: min(720px, 100%);
   text-align: left;
+  /* Bounded-height flex card: header and navigation stay pinned and
+     reachable while the middle region scrolls internally, so tall steps
+     (bounce diagrams, practice grid) can never push controls off-screen
+     or clip the card top on short viewports. */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
+}
+
+.tutorial-head {
+  flex: 0 0 auto;
+}
+
+#tutorial-steps,
+#tutorial-practice,
+#tutorial-done {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.tutorial-nav {
+  flex: 0 0 auto;
 }
 
 .tutorial-head {
@@ -540,6 +570,11 @@ kbd {
   color: var(--ivory);
   line-height: 1.55;
   margin: 10px 0;
+  max-width: 62ch;
+}
+
+.tutorial-done p {
+  margin-inline: auto;
 }
 
 .text-cyan {
@@ -548,7 +583,8 @@ kbd {
 
 .tutorial-svg {
   display: block;
-  width: min(340px, 84vw);
+  width: min(340px, 100%);
+  max-width: 340px;
   height: auto;
   margin: 18px auto;
 }
@@ -563,11 +599,16 @@ kbd {
 .tutorial-figure {
   margin: 0;
   flex: 1 1 250px;
+  /* min-width:0 lets the figure shrink below the SVG's intrinsic 340px,
+     so the two bounce diagrams sit side by side on desktop instead of
+     wrapping into a tall stack; they wrap naturally when narrow. */
+  min-width: 0;
   max-width: 340px;
   text-align: center;
 }
 
 .tutorial-figure .tutorial-svg {
+  width: 100%;
   margin: 10px auto 4px;
 }
 
@@ -640,7 +681,9 @@ kbd {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
-  width: min(420px, 88vw);
+  /* Bounded by the card content width (not the viewport) so the grid
+     always sits fully inside the panel on narrow screens. */
+  width: min(420px, 100%);
   margin: 18px auto 6px;
 }
 
@@ -749,6 +792,56 @@ kbd {
   .board-row__tag,
   .board-row__score {
     font-size: 16px;
+  }
+  /* Stacked bounce diagrams cap at a readable-but-compact width. */
+  .tutorial-figure {
+    max-width: 300px;
+  }
+}
+
+/* Short viewports (landscape phones, small laptop windows): compact the
+   title panel so more fits without scrolling; whatever still overflows
+   scrolls within the screen from the top (never clipped). The tutorial
+   panel instead scrolls its middle region between pinned head/nav. */
+@media (max-height: 560px) {
+  .panel {
+    padding: 18px 22px 16px;
+  }
+  .game-title {
+    font-size: clamp(32px, 9vw, 44px);
+  }
+  .kicker {
+    margin-bottom: 6px;
+  }
+  .tagline {
+    margin-top: 8px;
+  }
+  .howto {
+    margin-top: 14px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .best-line {
+    margin-top: 12px;
+  }
+  .btn--big {
+    margin-top: 14px;
+    min-height: 52px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .fine-print {
+    margin-top: 10px;
+  }
+  .tutorial-svg {
+    margin: 10px auto;
+  }
+  .practice-grid {
+    width: min(320px, 100%);
+    margin-top: 10px;
+  }
+  .practice-feedback {
+    min-height: 40px;
   }
 }
 

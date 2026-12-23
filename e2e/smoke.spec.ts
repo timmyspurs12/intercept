@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
 /**
  * Browser smoke tests for the full booth loop. The game exposes a tiny
@@ -1293,6 +1293,243 @@ test('tutorial: How to Play manually reopens the tutorial without touching store
     );
     expect(flag).toContain('skipped');
   } finally {
+    await context.close();
+  }
+});
+
+// ------------------------------------------- responsive intro/tutorial
+/**
+ * Responsive regression coverage (2026-12-19 repair): the title screen
+ * and tutorial must remain fully usable at desktop, tablet, mobile
+ * portrait and mobile landscape sizes. Regression being pinned: panels
+ * taller than the viewport were top-clipped by flex centring inside a
+ * scrolling screen (header/title unreachable), tutorial SVGs forced
+ * oversized stacked diagrams, and navigation could be pushed
+ * off-screen. Assertions use real bounding boxes after scrolling the
+ * relevant region into view, so scrollable content is judged by
+ * reachability — exactly what a player experiences. One test per
+ * viewport keeps timeouts isolated (fresh-context Phaser boot per size).
+ */
+const RESPONSIVE_VIEWPORTS: Array<{ name: string; width: number; height: number }> = [
+  { name: '1920x1080', width: 1920, height: 1080 },
+  { name: '1366x768', width: 1366, height: 768 },
+  { name: '1280x720', width: 1280, height: 720 },
+  { name: '1024x768', width: 1024, height: 768 },
+  { name: '768x1024', width: 768, height: 1024 },
+  { name: '430x932', width: 430, height: 932 },
+  { name: '390x844', width: 390, height: 844 },
+  { name: '375x667', width: 375, height: 667 },
+  { name: '360x800', width: 360, height: 800 },
+  { name: '844x390', width: 844, height: 390 },
+  { name: '667x375', width: 667, height: 375 },
+];
+
+interface RectLike {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  right: number;
+  bottom: number;
+}
+
+async function rectOf(page: Page, selector: string): Promise<RectLike | null> {
+  return page.evaluate((sel: string) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+  }, selector);
+}
+
+async function expectNoHorizontalOverflow(page: Page): Promise<void> {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+}
+
+/**
+ * Scroll the element into view (native nearest-edge scroll across all
+ * nested scroll regions — fast and stability-independent, unlike the
+ * actionability wait) and assert its box sits inside the viewport.
+ */
+async function expectReachable(locator: Locator): Promise<RectLike> {
+  const box = await locator.evaluate((el: Element) => {
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+  });
+  const vp = locator.page().viewportSize();
+  expect(vp).not.toBeNull();
+  expect(box.width, 'element must have size (not hidden)').toBeGreaterThan(0);
+  expect(box.height).toBeGreaterThan(0);
+  expect(box.x).toBeGreaterThanOrEqual(-1);
+  expect(box.y).toBeGreaterThanOrEqual(-1);
+  expect(box.right).toBeLessThanOrEqual(vp!.width + 1);
+  expect(box.bottom).toBeLessThanOrEqual(vp!.height + 1);
+  return box;
+}
+
+async function expectPanelTopReachable(page: Page, screenSelector: string, panelSelector: string): Promise<void> {
+  // With every scroll region rewound to the top, the panel's top edge
+  // must be inside the viewport — the pre-repair flex-centring bug left
+  // it above the scroll origin, permanently clipped.
+  await page.evaluate(
+    (sel: string) => {
+      for (const el of document.querySelectorAll(sel)) el.scrollTop = 0;
+    },
+    `${screenSelector}, #tutorial-steps, #tutorial-practice, #tutorial-done`,
+  );
+  await page.waitForTimeout(50);
+  const panel = await rectOf(page, panelSelector);
+  expect(panel, `panel ${panelSelector}`).not.toBeNull();
+  expect(panel!.y).toBeGreaterThanOrEqual(-1);
+  expect(panel!.x).toBeGreaterThanOrEqual(-1);
+}
+
+function intersectionArea(a: RectLike, b: RectLike): number {
+  const w = Math.min(a.right, b.right) - Math.max(a.x, b.x);
+  const h = Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y);
+  return w > 1 && h > 1 ? w * h : 0;
+}
+
+for (const vp of RESPONSIVE_VIEWPORTS) {
+  test(`responsive intro ${vp.name}: usable, no clipping or overlap`, async ({ browser }) => {
+    test.setTimeout(150_000);
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: vp.width <= 430,
+    });
+    const page = await context.newPage();
+    await markTutorialCompleted(page);
+    await page.goto('/?test=1');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expectPanelTopReachable(page, '#screen-title', '.panel--title');
+    await expectReachable(page.locator('.game-title'));
+    await expectReachable(page.locator('.tagline'));
+    await expectReachable(page.locator('#btn-start'));
+    await expect(page.locator('#btn-start')).toBeEnabled();
+    for (const sel of ['#btn-howto', '#btn-board', '#btn-sound', '#btn-fullscreen']) {
+      await expectReachable(page.locator(sel));
+    }
+    // No two essential controls overlap each other.
+    const rects: RectLike[] = [];
+    for (const sel of ['#btn-start', '#btn-howto', '#btn-board', '#btn-sound', '#btn-fullscreen']) {
+      rects.push(await expectReachable(page.locator(sel)));
+    }
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        expect(intersectionArea(rects[i]!, rects[j]!)).toBe(0);
+      }
+    }
+    await expectNoHorizontalOverflow(page);
+    await context.close();
+  });
+}
+
+for (const vp of RESPONSIVE_VIEWPORTS) {
+  test(`responsive tutorial ${vp.name}: steps, practice and nav fit`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: vp.width <= 430,
+    });
+    const page = await context.newPage();
+    await page.goto('/?test=1'); // fresh first visit -> tutorial auto-opens
+    await expect(page.locator('#screen-tutorial')).toBeVisible();
+
+    for (let step = 1; step <= 4; step++) {
+      await expect(page.locator(`.tutorial-step[data-step="${step}"]`)).toBeVisible();
+      await expect(page.locator('#tutorial-progress')).toHaveText(`Step ${step} of 4`);
+      await expectPanelTopReachable(page, '#screen-tutorial', '.panel--tutorial');
+      await expectReachable(page.locator('.tutorial-head'));
+      await expectReachable(page.locator('#btn-tutorial-skip'));
+      const nextBox = await expectReachable(page.locator('#btn-tutorial-next'));
+      if (step > 1) {
+        const backBox = await expectReachable(page.locator('#btn-tutorial-back'));
+        expect(intersectionArea(backBox, nextBox)).toBe(0);
+      }
+      // Illustration stays inside the card horizontally.
+      const inside = await page.evaluate((s: number) => {
+        const svg = document.querySelector(
+          `.tutorial-step[data-step="${s}"] .tutorial-svg`,
+        ) as SVGSVGElement | null;
+        const panel = document.querySelector('.panel--tutorial');
+        if (!svg || !panel) return false;
+        svg.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const a = svg.getBoundingClientRect();
+        const b = panel.getBoundingClientRect();
+        return a.width > 0 && a.left >= b.left - 1 && a.right <= b.right + 1;
+      }, step);
+      expect(inside, `step ${step} illustration inside card at ${vp.name}`).toBe(true);
+      await expectNoHorizontalOverflow(page);
+      await page.locator('#btn-tutorial-next').click();
+    }
+
+    // Practice: every node reachable with a comfortable touch target,
+    // replay reachable.
+    await expect(page.locator('#tutorial-practice')).toBeVisible();
+    await page.waitForFunction(
+      () =>
+        document.getElementById('practice-prompt')?.textContent?.includes('Which node') ??
+        false,
+      undefined,
+      { timeout: 15_000 },
+    );
+    await expectPanelTopReachable(page, '#screen-tutorial', '.panel--tutorial');
+    await expectReachable(page.locator('#btn-tutorial-skip'));
+    for (let node = 0; node < 16; node++) {
+      const box = await expectReachable(page.locator(`.practice-node[data-node="${node}"]`));
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    await expectReachable(page.locator('#btn-practice-replay'));
+    await expectNoHorizontalOverflow(page);
+
+    // Complete practice (pinned answer node 4) -> completion controls.
+    await page.locator('.practice-node[data-node="4"]').click();
+    await expect(page.locator('#tutorial-done')).toBeVisible();
+    await expectPanelTopReachable(page, '#screen-tutorial', '.panel--tutorial');
+    await expectReachable(page.locator('#btn-tutorial-start'));
+    await expectNoHorizontalOverflow(page);
+    await context.close();
+  });
+}
+
+test('responsive: tutorial works with reduced motion at portrait and landscape sizes', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  for (const vp of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    const context = await browser.newContext({
+      viewport: vp,
+      reducedMotion: 'reduce',
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await page.goto('/?test=1');
+    await expect(page.locator('#screen-tutorial')).toBeVisible();
+    await expect(page.locator('.tutorial-step[data-step="1"]')).toBeVisible();
+    await expectPanelTopReachable(page, '#screen-tutorial', '.panel--tutorial');
+    await expectReachable(page.locator('#btn-tutorial-next'));
+    await expectNoHorizontalOverflow(page);
+    for (let i = 0; i < 4; i++) await page.locator('#btn-tutorial-next').click();
+    await expect(page.locator('#tutorial-practice')).toBeVisible();
+    await page.waitForFunction(
+      () =>
+        document.getElementById('practice-prompt')?.textContent?.includes('Which node') ??
+        false,
+      undefined,
+      { timeout: 15_000 },
+    );
+    await page.locator('.practice-node[data-node="4"]').click();
+    await expect(page.locator('#tutorial-done')).toBeVisible();
+    await expectReachable(page.locator('#btn-tutorial-start'));
+    await expectNoHorizontalOverflow(page);
     await context.close();
   }
 });
