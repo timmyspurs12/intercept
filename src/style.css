@@ -1,0 +1,941 @@
+/* VECTOR//01 booth UI — deep ink/graphite, ivory text, mint-cyan signal,
+   controlled blue accent; amber = warnings/decoys, red = errors.
+   System fonts only; no network assets. */
+
+:root {
+  --bg: #070b10;
+  --bg-soft: #0b121a;
+  --panel: #101923;
+  --panel-raised: #14212d;
+  --panel-edge: #263746;
+  --panel-strong: #385165;
+  --ivory: #f4f7f8;
+  --muted: #8da0ad;
+  --dim: #5d7180;
+  --cyan: #35f2d0;
+  --cyan-dark: #0a2e29;
+  --blue: #6688ff;
+  --amber: #f5b84b;
+  --red: #ff6677;
+  --font-display: "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas,
+    "Liberation Mono", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ivory);
+  font-family: var(--font-display);
+  overscroll-behavior: none;
+}
+
+#app {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+#game-root {
+  position: absolute;
+  inset: 0;
+}
+
+#game-root canvas {
+  display: block;
+  touch-action: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------- screens/panels */
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding: 16px;
+  pointer-events: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.panel {
+  /* margin:auto centres the panel while keeping its top reachable: when
+     the panel is taller than the screen, the auto margins collapse to 0
+     and the screen scrolls from the very top (align-items:center would
+     clip the overflow above the scroll origin, unreachable). */
+  margin: auto;
+  min-width: 0;
+  pointer-events: auto;
+  width: min(620px, 100%);
+  background: rgba(16, 25, 35, 0.96);
+  border: 1px solid var(--panel-edge);
+  border-radius: 12px;
+  padding: 28px 30px 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+
+.panel--title {
+  border-top: 3px solid var(--cyan);
+}
+
+body.is-spectator #game-root {
+  display: none;
+}
+
+body.is-spectator .panel--spectator {
+  width: min(760px, 100%);
+}
+
+.kicker {
+  margin: 0 0 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.game-title {
+  margin: 0;
+  font-size: clamp(40px, 9vw, 68px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+.game-title__suffix {
+  color: var(--cyan);
+}
+
+.tagline {
+  margin: 12px 0 0;
+  font-size: clamp(13px, 2.2vw, 16px);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.howto {
+  list-style: none;
+  margin: 22px auto 0;
+  padding: 0;
+  max-width: 480px;
+  text-align: left;
+  display: grid;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ivory);
+}
+
+.howto li {
+  display: grid;
+  grid-template-columns: 86px 1fr;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.howto__step {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+kbd {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--panel-raised);
+  border: 1px solid var(--panel-edge);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+
+.best-line {
+  margin: 20px 0 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.best-line strong {
+  color: var(--ivory);
+  font-size: 18px;
+}
+
+/* -------------------------------------------------------------- buttons */
+
+.btn {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  padding: 12px 22px;
+  cursor: pointer;
+  min-height: 48px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.btn--primary {
+  background: var(--cyan);
+  color: #04211d;
+}
+
+.btn--primary:not(:disabled):hover {
+  background: #6ff5da;
+}
+
+.btn--big {
+  margin-top: 24px;
+  font-size: 19px;
+  padding: 16px 44px;
+  min-height: 60px;
+  width: min(100%, 380px);
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--ivory);
+  border-color: var(--panel-edge);
+}
+
+.btn--ghost:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.btn--quiet {
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  min-height: 40px;
+}
+
+.btn--quiet:hover {
+  color: var(--ivory);
+  text-decoration: underline;
+}
+
+.btn--danger {
+  background: transparent;
+  color: var(--red);
+  border-color: #5a2c28;
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+/* Launch controls: one even row of four on wide panels (no orphan wrap);
+   collapses to 2×2 at small widths via the media query below. */
+.panel--title .btn-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.panel--title .btn-row .btn {
+  padding-left: 8px;
+  padding-right: 8px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.fine-print {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------------- results */
+
+.results-score {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(52px, 10vw, 76px);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--cyan);
+}
+
+.results-sub {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  min-height: 1.2em;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 22px 0 0;
+}
+
+.stat {
+  border: 1px solid var(--panel-edge);
+  border-radius: 10px;
+  padding: 12px 8px 10px;
+  background: var(--bg-soft);
+}
+
+.stat dt {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.stat dd {
+  margin: 6px 0 0;
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.tag-form {
+  margin-top: 20px;
+  text-align: left;
+}
+
+.tag-form label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.tag-form__hint {
+  color: var(--muted);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.tag-form__row {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+#tag-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--ivory);
+  background: var(--bg-soft);
+  border: 1px solid var(--panel-edge);
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-height: 56px;
+}
+
+#tag-input:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.tag-form__note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.saved-note {
+  min-height: 1.3em;
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--cyan);
+}
+
+.saved-note.is-error {
+  color: var(--amber);
+}
+
+.btn-row--results {
+  margin-top: 10px;
+}
+
+/* ------------------------------------------------------------ leaderboard */
+
+.board-title {
+  margin: 0 0 14px;
+  font-size: clamp(26px, 5vw, 34px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.board-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.board-row {
+  display: grid;
+  grid-template-columns: 44px 74px 1fr auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  background: var(--bg-soft);
+}
+
+.board-row.is-latest {
+  border-color: var(--cyan);
+  background: var(--cyan-dark);
+}
+
+/* First place: restrained distinction — stronger edge, blue accent bar,
+   raised surface. (The just-saved highlight above still wins on its row.) */
+.board-row:first-child {
+  border-color: var(--panel-strong);
+  background: var(--panel-raised);
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+
+.board-row__rank {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.board-row:first-child .board-row__rank {
+  color: var(--cyan);
+}
+
+.board-row__tag {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 19px;
+  letter-spacing: 0.12em;
+}
+
+.board-row__meta {
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+
+.board-row__score {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 19px;
+}
+
+.board-empty {
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+
+.admin-zone {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--panel-edge);
+}
+
+.admin-zone__hint {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--amber);
+}
+
+/* ----------------------------------------------------------------- toast */
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  background: var(--bg-soft);
+  border: 1px solid var(--cyan);
+  color: var(--ivory);
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-family: var(--font-mono);
+  pointer-events: none;
+  z-index: 30;
+  max-width: 92vw;
+  text-align: center;
+}
+
+/* --------------------------------------------------------------- tutorial */
+
+.panel--tutorial {
+  width: min(720px, 100%);
+  text-align: left;
+  /* Bounded-height flex card: header and navigation stay pinned and
+     reachable while the middle region scrolls internally, so tall steps
+     (bounce diagrams, practice grid) can never push controls off-screen
+     or clip the card top on short viewports. */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
+}
+
+.tutorial-head {
+  flex: 0 0 auto;
+}
+
+#tutorial-steps,
+#tutorial-practice,
+#tutorial-done {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.tutorial-nav {
+  flex: 0 0 auto;
+}
+
+.tutorial-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.tutorial-progress {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tutorial-title {
+  margin: 8px 0 6px;
+  font-size: clamp(24px, 4.5vw, 32px);
+  letter-spacing: 0.01em;
+}
+
+.tutorial-step p,
+.tutorial-practice p,
+.tutorial-done p {
+  color: var(--ivory);
+  line-height: 1.55;
+  margin: 10px 0;
+  max-width: 62ch;
+}
+
+.tutorial-done p {
+  margin-inline: auto;
+}
+
+.text-cyan {
+  color: var(--cyan);
+}
+
+.tutorial-svg {
+  display: block;
+  width: min(340px, 100%);
+  max-width: 340px;
+  height: auto;
+  margin: 18px auto;
+}
+
+.tutorial-bounce-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  justify-content: center;
+}
+
+.tutorial-figure {
+  margin: 0;
+  flex: 1 1 250px;
+  /* min-width:0 lets the figure shrink below the SVG's intrinsic 340px,
+     so the two bounce diagrams sit side by side on desktop instead of
+     wrapping into a tall stack; they wrap naturally when narrow. */
+  min-width: 0;
+  max-width: 340px;
+  text-align: center;
+}
+
+.tutorial-figure .tutorial-svg {
+  width: 100%;
+  margin: 10px auto 4px;
+}
+
+.tutorial-figure figcaption {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.tut-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tut-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes tut-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.25;
+  }
+}
+
+.tutorial-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 14px 0 4px;
+  padding: 0;
+}
+
+.tutorial-summary li {
+  border: 1px solid var(--panel-edge);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13.5px;
+  color: var(--muted);
+  background: var(--bg-soft);
+}
+
+.tutorial-summary strong {
+  color: var(--ivory);
+}
+
+.tutorial-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.tutorial-done {
+  text-align: center;
+}
+
+.tutorial-done .btn--big {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Practice grid */
+
+.practice-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  /* Bounded by the card content width (not the viewport) so the grid
+     always sits fully inside the panel on narrow screens. */
+  width: min(420px, 100%);
+  margin: 18px auto 6px;
+}
+
+.practice-node {
+  position: relative;
+  aspect-ratio: 1;
+  min-height: 56px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 12px;
+  background: var(--bg-soft);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.practice-node:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.practice-node:disabled {
+  cursor: default;
+}
+
+.practice-node.is-shown {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #04211d;
+}
+
+.practice-node.is-last {
+  box-shadow: inset 0 0 0 3px var(--ivory);
+}
+
+.practice-node.is-correct {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #04211d;
+  box-shadow: 0 0 0 4px rgba(53, 242, 208, 0.35);
+}
+
+.practice-node.is-wrong {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.practice-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #04211d;
+  color: var(--cyan);
+  font-size: 11px;
+  line-height: 19px;
+  text-align: center;
+}
+
+.practice-prompt {
+  text-align: center;
+  font-weight: 600;
+}
+
+.practice-feedback {
+  min-height: 52px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.practice-feedback.is-good {
+  color: var(--cyan);
+}
+
+.practice-feedback.is-hint {
+  color: var(--amber);
+}
+
+/* --------------------------------------------------------- about dialog */
+
+.btn--about {
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.about-dialog {
+  width: min(92vw, 480px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 22px 26px 18px;
+  background: var(--panel);
+  color: var(--ivory);
+  border: 1px solid var(--panel-edge);
+  border-top: 3px solid var(--cyan);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.about-dialog::backdrop {
+  background: rgba(3, 6, 9, 0.72);
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.about-title {
+  margin: 0;
+  font-size: 22px;
+}
+
+.btn--about-close {
+  min-height: 44px;
+  padding: 10px 18px;
+  flex: 0 0 auto;
+}
+
+.about-dialog p {
+  margin: 10px 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ivory);
+}
+
+.about-name strong {
+  letter-spacing: 0.02em;
+}
+
+.about-dialog a {
+  color: var(--cyan);
+  text-underline-offset: 3px;
+}
+
+.about-dialog a:hover {
+  color: #6ff5da;
+}
+
+.about-dialog a:focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------- responsive */
+
+@media (max-width: 560px) {
+  .panel {
+    padding: 22px 18px 18px;
+  }
+  .panel--title .btn-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .howto li {
+    grid-template-columns: 70px 1fr;
+    font-size: 14px;
+  }
+  .board-row {
+    grid-template-columns: 34px 64px 1fr auto;
+    padding: 9px 10px;
+  }
+  .board-row__tag,
+  .board-row__score {
+    font-size: 16px;
+  }
+  /* Stacked bounce diagrams cap at a readable-but-compact width. */
+  .tutorial-figure {
+    max-width: 300px;
+  }
+}
+
+/* Short viewports (landscape phones, small laptop windows): compact the
+   title panel so more fits without scrolling; whatever still overflows
+   scrolls within the screen from the top (never clipped). The tutorial
+   panel instead scrolls its middle region between pinned head/nav. */
+@media (max-height: 560px) {
+  .panel {
+    padding: 18px 22px 16px;
+  }
+  .game-title {
+    font-size: clamp(32px, 9vw, 44px);
+  }
+  .kicker {
+    margin-bottom: 6px;
+  }
+  .tagline {
+    margin-top: 8px;
+  }
+  .howto {
+    margin-top: 14px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .best-line {
+    margin-top: 12px;
+  }
+  .btn--big {
+    margin-top: 14px;
+    min-height: 52px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .fine-print {
+    margin-top: 10px;
+  }
+  .tutorial-svg {
+    margin: 10px auto;
+  }
+  .practice-grid {
+    width: min(320px, 100%);
+    margin-top: 10px;
+  }
+  .practice-feedback {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 380px) {
+  .howto li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .btn--big {
+    width: 100%;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .btn-row .btn {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

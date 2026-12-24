@@ -1,0 +1,18 @@
+{
+  "name": "VECTOR//01",
+  "short_name": "VECTOR//01",
+  "description": "Read the pattern. Own the grid. A 75-second tactical prediction arcade game.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#070b10",
+  "theme_color": "#070b10",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
