@@ -36,11 +36,24 @@ const SEED_FOR_NODE: Record<number, number> = {
   12: 4, 13: 29, 14: 27, 15: 24,
 };
 
+interface LayoutDebug {
+  mode: string;
+  width: number;
+  height: number;
+  cell: number;
+  gap: number;
+  gridX: number;
+  gridY: number;
+  gridSize: number;
+  cells: Array<{ x: number; y: number }>;
+}
+
 interface DebugState {
   phase: string;
   score: number;
   integrity: number;
   challenge: { answer: number } | null;
+  layout: LayoutDebug;
 }
 
 interface InterceptHook {
@@ -140,15 +153,22 @@ async function setRunSeed(page: Page, seed: number | null): Promise<void> {
   }, seed);
 }
 
-/** Canvas point for a node (mirrors theme.ts nodeCenter + 960x640 FIT scaling). */
+/** Live responsive layout from the debug hook (logical canvas coords). */
+async function debugLayout(page: Page): Promise<LayoutDebug> {
+  return (await debugState(page)).layout;
+}
+
+/**
+ * Canvas point for a node, from the LIVE layout (GameScene cells in
+ * logical canvas coordinates, mapped through the canvas CSS box).
+ * Works at any viewport: landscape reproduces the old 960x640 FIT
+ * geometry, portrait uses the dedicated portrait arrangement.
+ */
 async function nodePoint(page: Page, node: number): Promise<{ x: number; y: number }> {
   const box = await page.locator('canvas').first().boundingBox();
   if (!box) throw new Error('canvas bounding box not found');
-  const col = node % 4;
-  const row = Math.floor(node / 4);
-  const gx = 306 + col * 116; // GRID_X(255) + col*(CELL+GAP) + CELL/2
-  const gy = 201 + row * 116; // GRID_Y(150) + row*(CELL+GAP) + CELL/2
-  return { x: box.x + (gx / 960) * box.width, y: box.y + (gy / 640) * box.height };
+  const layout = await debugLayout(page);
+  return nodeClientPoint(box, layout, node);
 }
 
 async function clickNode(page: Page, node: number): Promise<void> {
@@ -157,19 +177,23 @@ async function clickNode(page: Page, node: number): Promise<void> {
 }
 
 /**
- * Pure grid→client coordinate math for a pre-measured canvas box
- * (Rounds 15/16). Lets pointer tests measure boundingBox() BEFORE
- * starting a run and then click/tap immediately when the deciding
- * phase is detected, instead of spending deciding-window time on a
- * boundingBox() round trip afterwards.
+ * Pure grid→client coordinate math for a pre-measured canvas box +
+ * pre-fetched live layout (Rounds 15/16). Lets pointer tests measure
+ * both BEFORE starting a run and then click/tap immediately when the
+ * deciding phase is detected, instead of spending deciding-window
+ * time on boundingBox()/getState() round trips afterwards.
  */
 function nodeClientPoint(
   box: { x: number; y: number; width: number; height: number },
+  layout: LayoutDebug,
   node: number,
 ): { x: number; y: number } {
-  const gx = 306 + (node % 4) * 116;
-  const gy = 201 + Math.floor(node / 4) * 116;
-  return { x: box.x + (gx / 960) * box.width, y: box.y + (gy / 640) * box.height };
+  const c = layout.cells[node];
+  if (!c) throw new Error(`No layout cell for node ${node}`);
+  return {
+    x: box.x + (c.x / layout.width) * box.width,
+    y: box.y + (c.y / layout.height) * box.height,
+  };
 }
 
 // --------------------------------------------------------------------- loop
@@ -570,9 +594,10 @@ test('pointer: mouse click on the correct node still scores', async ({ page }) =
   // on the local Chromium 139 runner timed out waitScoreAbove().
   const box = await page.locator('canvas').first().boundingBox();
   if (!box) throw new Error('canvas bounding box not found');
+  const layout = await debugLayout(page);
   await page.locator('#btn-start').click();
   const deciding = await waitForDeciding(page);
-  const p = nodeClientPoint(box, deciding.challenge?.answer as number);
+  const p = nodeClientPoint(box, layout, deciding.challenge?.answer as number);
   await page.mouse.click(p.x, p.y);
   await waitScoreAbove(page, 0);
 });
@@ -594,13 +619,15 @@ test('pointer: touchscreen tap on the correct node still scores', async ({ brows
     // flow inserted a boundingBox() round trip between detection and
     // tap, which on a slow runner can push the tap past the window
     // (the same latency class as the Round 14 toast trace). The
-    // canvas box is stable for the fixed viewport; the grid math
-    // mirrors nodePoint() (GRID 255/150, CELL+GAP 116, 960x640).
+    // canvas box + live layout are stable for the fixed viewport;
+    // the point math mirrors nodePoint() (layout cells via the
+    // canvas CSS box, valid in both landscape and portrait).
     const box = await page.locator('canvas').first().boundingBox();
     if (!box) throw new Error('canvas bounding box not found');
+    const layout = await debugLayout(page);
     await page.locator('#btn-start').click();
     const deciding = await waitForDeciding(page);
-    const p = nodeClientPoint(box, deciding.challenge?.answer as number);
+    const p = nodeClientPoint(box, layout, deciding.challenge?.answer as number);
     await page.touchscreen.tap(p.x, p.y);
     await waitScoreAbove(page, 0);
   } finally {
@@ -1637,6 +1664,252 @@ test('about: dialog is usable at a narrow mobile viewport', async ({ browser }) 
     await expectNoHorizontalOverflow(page);
     await page.locator('#btn-about-close').click();
     await expect.poll(() => aboutIsOpen(page)).toBe(false);
+  } finally {
+    await context.close();
+  }
+});
+
+// ------------------------------------------- portrait gameplay (VECTOR//01)
+
+/**
+ * Responsive portrait layout: the canvas runs Phaser Scale.RESIZE and
+ * GameScene derives every node/HUD position from computeLayout(). These
+ * tests verify the portrait arrangement (HUD top, large centred grid,
+ * tracked touch targets) on phone-sized viewports, that landscape keeps
+ * the original composition, and that resizing/orienting mid-run moves
+ * pixels without touching run state or input alignment.
+ */
+async function expectLayoutInsideViewport(page: Page, layout: LayoutDebug): Promise<void> {
+  const vp = page.viewportSize();
+  expect(vp).not.toBeNull();
+  expect(layout.width).toBe(vp!.width);
+  expect(layout.height).toBe(vp!.height);
+  expect(layout.cells).toHaveLength(16);
+  // Comfortable touch targets: every cell at least 44x44 CSS px.
+  expect(layout.cell).toBeGreaterThanOrEqual(44);
+  for (let i = 0; i < 16; i++) {
+    const c = layout.cells[i] as { x: number; y: number };
+    expect(c.x - layout.cell / 2, `cell ${i} left`).toBeGreaterThanOrEqual(-1);
+    expect(c.y - layout.cell / 2, `cell ${i} top`).toBeGreaterThanOrEqual(-1);
+    expect(c.x + layout.cell / 2, `cell ${i} right`).toBeLessThanOrEqual(layout.width + 1);
+    expect(c.y + layout.cell / 2, `cell ${i} bottom`).toBeLessThanOrEqual(layout.height + 1);
+  }
+  // Adjacent centres strictly increase (no collapsed/overlapping grid).
+  for (let i = 0; i < 3; i++) {
+    expect((layout.cells[i + 1] as { x: number }).x).toBeGreaterThan(
+      (layout.cells[i] as { x: number }).x,
+    );
+  }
+  expect(layout.gap).toBeGreaterThan(0);
+}
+
+test('portrait gameplay 393x873: portrait layout, centred grid, tap scores', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({
+    viewport: { width: 393, height: 873 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const page = await context.newPage();
+    await markTutorialCompleted(page);
+    await page.goto('/?test=1');
+    await expect(page.locator('#screen-title')).toBeVisible();
+    await expect.poll(() => debugLayout(page).then((l) => l.mode)).toBe('portrait');
+
+    const layout = await debugLayout(page);
+    await expectLayoutInsideViewport(page, layout);
+    // Grid horizontally centred (left margin ≈ right margin).
+    const rightMargin = layout.width - layout.gridX - layout.gridSize;
+    expect(Math.abs(layout.gridX - rightMargin)).toBeLessThanOrEqual(2);
+    // Canvas fills the viewport (logical size == CSS box, no letterbox).
+    const box = await page.locator('canvas').first().boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs(box!.width - 393)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box!.height - 873)).toBeLessThanOrEqual(1);
+    await expectNoHorizontalOverflow(page);
+
+    // Pre-measured point (Round 15/16 pattern): tap lands immediately.
+    await page.locator('#btn-start').tap();
+    const deciding = await waitForDeciding(page);
+    const p = nodeClientPoint(box!, layout, deciding.challenge?.answer as number);
+    await page.touchscreen.tap(p.x, p.y);
+    await waitScoreAbove(page, 0);
+  } finally {
+    await context.close();
+  }
+});
+
+test('portrait gameplay 360x800: portrait layout, tap scores', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 800 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const page = await context.newPage();
+    await markTutorialCompleted(page);
+    await page.goto('/?test=1');
+    await expect.poll(() => debugLayout(page).then((l) => l.mode)).toBe('portrait');
+    const layout = await debugLayout(page);
+    await expectLayoutInsideViewport(page, layout);
+    await expectNoHorizontalOverflow(page);
+    const box = await page.locator('canvas').first().boundingBox();
+    expect(box).not.toBeNull();
+    await page.locator('#btn-start').tap();
+    const deciding = await waitForDeciding(page);
+    const p = nodeClientPoint(box!, layout, deciding.challenge?.answer as number);
+    await page.touchscreen.tap(p.x, p.y);
+    await waitScoreAbove(page, 0);
+  } finally {
+    await context.close();
+  }
+});
+
+test('landscape mobile 844x390: original composition preserved, tap scores', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const page = await context.newPage();
+    await markTutorialCompleted(page);
+    await page.goto('/?test=1');
+    await expect.poll(() => debugLayout(page).then((l) => l.mode)).toBe('landscape');
+    const layout = await debugLayout(page);
+    await expectLayoutInsideViewport(page, layout);
+    await expectNoHorizontalOverflow(page);
+    const box = await page.locator('canvas').first().boundingBox();
+    expect(box).not.toBeNull();
+    await page.locator('#btn-start').tap();
+    const deciding = await waitForDeciding(page);
+    const p = nodeClientPoint(box!, layout, deciding.challenge?.answer as number);
+    await page.touchscreen.tap(p.x, p.y);
+    await waitScoreAbove(page, 0);
+  } finally {
+    await context.close();
+  }
+});
+
+test('portrait touch targets: seeded corner-node taps land and score (393x873)', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const context = await browser.newContext({
+    viewport: { width: 393, height: 873 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const page = await context.newPage();
+    await markTutorialCompleted(page);
+    await installSeedStub(page);
+    await page.goto('/?test=1');
+    await expect(page.locator('#btn-start')).toBeVisible();
+    await expect.poll(() => debugLayout(page).then((l) => l.mode)).toBe('portrait');
+    // All 16 zones derive from the same cells the assertions below tap;
+    // the four corners are tapped functionally (seeded first answers),
+    // which proves client→logical input mapping at the grid extremes.
+    const layout = await debugLayout(page);
+    await expectLayoutInsideViewport(page, layout);
+    const box = await page.locator('canvas').first().boundingBox();
+    expect(box).not.toBeNull();
+    for (const node of [0, 3, 12, 15]) {
+      const seed = SEED_FOR_NODE[node];
+      if (seed === undefined) throw new Error(`No seed for node ${node}`);
+      await setRunSeed(page, seed);
+      await page.locator('#btn-start').tap();
+      const deciding = await waitForDeciding(page);
+      await setRunSeed(page, null);
+      expect(deciding.challenge?.answer).toBe(node);
+      const p = nodeClientPoint(box!, layout, node);
+      await page.touchscreen.tap(p.x, p.y);
+      await waitScoreAbove(page, 0);
+      // Abort back to title and repeat for the next corner.
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#btn-start')).toBeVisible({ timeout: 10_000 });
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test('resize during run: portrait<->landscape keeps run state and input alignment', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const context = await browser.newContext({
+    viewport: { width: 393, height: 873 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const page = await context.newPage();
+    await markTutorialCompleted(page);
+    await page.goto('/?test=1');
+    await expect.poll(() => debugLayout(page).then((l) => l.mode)).toBe('portrait');
+    await page.locator('#btn-start').tap();
+    await waitForPhase(page, 'showing');
+
+    // Rotate/resize mid-challenge: layout flips, run state survives.
+    await page.setViewportSize({ width: 873, height: 393 });
+    await expect.poll(() => debugLayout(page).then((l) => l.mode)).toBe('landscape');
+    const midState = await debugState(page);
+    expect(midState.integrity).toBe(3);
+    expect(['showing', 'hiding', 'deciding']).toContain(midState.phase);
+
+    // Measure in the new orientation, then answer by tap in-window.
+    const landBox = await page.locator('canvas').first().boundingBox();
+    expect(landBox).not.toBeNull();
+    const landLayout = await debugLayout(page);
+    await expectLayoutInsideViewport(page, landLayout);
+    const deciding = await waitForDeciding(page);
+    const p = nodeClientPoint(landBox!, landLayout, deciding.challenge?.answer as number);
+    await page.touchscreen.tap(p.x, p.y);
+    await waitScoreAbove(page, 0);
+
+    // Resize back to portrait during the next challenge; the run must
+    // continue (same score base) and accept the keyboard mapping.
+    await waitForPhase(page, 'showing');
+    await page.setViewportSize({ width: 393, height: 873 });
+    await expect.poll(() => debugLayout(page).then((l) => l.mode)).toBe('portrait');
+    const backState = await debugState(page);
+    expect(backState.score).toBeGreaterThan(0);
+    expect(backState.integrity).toBe(3);
+    const deciding2 = await waitForDeciding(page);
+    const scoreBefore = deciding2.score;
+    await pressNode(page, deciding2.challenge?.answer as number);
+    await waitScoreAbove(page, scoreBefore);
+  } finally {
+    await context.close();
+  }
+});
+
+test('portrait results overlay 393x873: reachable, no clipping or overflow', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const context = await browser.newContext({
+    viewport: { width: 393, height: 873 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const page = await context.newPage();
+    await markTutorialCompleted(page);
+    await page.goto('/?test=1');
+    await page.locator('#btn-start').tap();
+    // Three misses end the run (integrity 3 -> 0).
+    for (let miss = 0; miss < 3; miss++) {
+      const state = await waitForDeciding(page);
+      const wrongNode = ((state.challenge?.answer as number) + 1) % 16;
+      await pressNode(page, wrongNode);
+    }
+    await expect(page.locator('#screen-results')).toBeVisible({ timeout: 15_000 });
+    await expectPanelTopReachable(page, '#screen-results', '.panel--results');
+    await expectReachable(page.locator('#btn-again'));
+    await expectNoHorizontalOverflow(page);
   } finally {
     await context.close();
   }
