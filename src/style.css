@@ -21,6 +21,13 @@
     "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas,
     "Liberation Mono", monospace;
+  /* Safe-area insets resolved by the UA; read by the Phaser layout
+     (GameScene.readSafeInsets) so HUD/grid clear notches and home
+     indicators. Falls back to 0 where unsupported. */
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
 }
 
 * {

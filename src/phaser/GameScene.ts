@@ -23,21 +23,15 @@ import { streakMultiplier } from '../logic/scoring';
 import { computeFrameDelta } from '../logic/timing';
 import type { SoundEngine } from './audio';
 import {
-  ARENA_PAD,
-  CELL,
   COLORS,
   FONT_DISPLAY,
   FONT_MONO,
-  GAP,
-  GRID_PIXELS,
-  GRID_X,
-  GRID_Y,
   NODE_KEY_HINTS,
-  prefersReducedMotion,
-  VIEW_HEIGHT,
-  VIEW_WIDTH,
-  nodeCenter,
+  computeLayout,
   nodeCoordToPixel,
+  prefersReducedMotion,
+  type ArenaLayout,
+  type SafeInsets,
 } from './theme';
 
 export interface GameCallbacks {
@@ -75,6 +69,18 @@ export interface DebugState {
     finalVelocity: { x: number; y: number };
   } | null;
   summary: RunSummary;
+  /** Live responsive layout (logical px); tests map cells through this. */
+  layout: {
+    mode: 'landscape' | 'portrait';
+    width: number;
+    height: number;
+    cell: number;
+    gap: number;
+    gridX: number;
+    gridY: number;
+    gridSize: number;
+    cells: Array<{ x: number; y: number }>;
+  };
 }
 
 interface TrailDot {
@@ -143,6 +149,18 @@ export class GameScene extends Phaser.Scene {
   private promptText!: Phaser.GameObjects.Text;
   private countdownText!: Phaser.GameObjects.Text;
   private feedbackText!: Phaser.GameObjects.Text;
+  private scoreLabel!: Phaser.GameObjects.Text;
+  private streakLabel!: Phaser.GameObjects.Text;
+  private timeLabel!: Phaser.GameObjects.Text;
+  private integrityLabel!: Phaser.GameObjects.Text;
+  private hintTexts: Phaser.GameObjects.Text[] = [];
+  private zones: Phaser.GameObjects.Zone[] = [];
+  /** Current responsive layout; recomputed on every resize (RESIZE mode). */
+  private layout!: ArenaLayout;
+
+  private handleResize = (gameSize: Phaser.Structs.Size): void => {
+    this.applyLayout(gameSize.width, gameSize.height);
+  };
 
   constructor() {
     super('Game');
@@ -165,6 +183,9 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     this.callbacks = this.registry.get('interceptCallbacks') as GameCallbacks;
 
+    this.layout = this.computeLayoutForSize(this.scale.width, this.scale.height);
+    const L = this.layout;
+
     this.bgGfx = this.add.graphics().setDepth(0);
     this.nodeGfx = this.add.graphics().setDepth(1);
     this.signalGfx = this.add.graphics().setDepth(3);
@@ -172,90 +193,114 @@ export class GameScene extends Phaser.Scene {
 
     const labelStyle: Phaser.Types.GameObjects.Text.TextStyle = {
       fontFamily: FONT_DISPLAY,
-      fontSize: '13px',
+      fontSize: this.fontPx(13),
       color: '#8da0ad',
     };
     const valueStyle: Phaser.Types.GameObjects.Text.TextStyle = {
       fontFamily: FONT_MONO,
-      fontSize: '30px',
+      fontSize: this.fontPx(30),
       color: '#f4f7f8',
     };
 
-    this.add.text(36, 22, 'SCORE', labelStyle).setDepth(4);
+    this.scoreLabel = this.add
+      .text(L.scoreLabel.x, L.scoreLabel.y, 'SCORE', labelStyle)
+      .setDepth(4)
+      .setResolution(this.textResolution());
     this.scoreValue = this.add
-      .text(36, 40, '0', valueStyle)
-      .setDepth(4);
-    this.add.text(36, 80, 'STREAK', labelStyle).setDepth(4);
+      .text(L.scoreValue.x, L.scoreValue.y, '0', valueStyle)
+      .setDepth(4)
+      .setResolution(this.textResolution());
+    this.streakLabel = this.add
+      .text(L.streakLabel.x, L.streakLabel.y, 'STREAK', labelStyle)
+      .setDepth(4)
+      .setResolution(this.textResolution());
     this.streakValue = this.add
-      .text(108, 74, 'x1.0', { ...valueStyle, fontSize: '22px', color: '#35f2d0' })
-      .setDepth(4);
+      .text(L.streakValue.x, L.streakValue.y, 'x1.0', {
+        ...valueStyle,
+        fontSize: this.fontPx(22),
+        color: '#35f2d0',
+      })
+      .setDepth(4)
+      .setResolution(this.textResolution());
 
-    this.add.text(VIEW_WIDTH / 2, 20, 'TIME', labelStyle).setOrigin(0.5, 0).setDepth(4);
-    this.timeValue = this.add
-      .text(VIEW_WIDTH / 2, 38, '1:15', { ...valueStyle, fontSize: '36px' })
+    this.timeLabel = this.add
+      .text(L.timeLabel.x, L.timeLabel.y, 'TIME', labelStyle)
       .setOrigin(0.5, 0)
-      .setDepth(4);
+      .setDepth(4)
+      .setResolution(this.textResolution());
+    this.timeValue = this.add
+      .text(L.timeValue.x, L.timeValue.y, '1:15', { ...valueStyle, fontSize: this.fontPx(36) })
+      .setOrigin(0.5, 0)
+      .setDepth(4)
+      .setResolution(this.textResolution());
 
-    this.add
-      .text(VIEW_WIDTH - 36, 22, 'INTEGRITY', labelStyle)
+    this.integrityLabel = this.add
+      .text(L.integrityLabel.x, L.integrityLabel.y, 'INTEGRITY', labelStyle)
       .setOrigin(1, 0)
-      .setDepth(4);
+      .setDepth(4)
+      .setResolution(this.textResolution());
 
     this.promptText = this.add
-      .text(VIEW_WIDTH / 2, 116, '', {
+      .text(L.prompt.x, L.prompt.y, '', {
         fontFamily: FONT_DISPLAY,
-        fontSize: '22px',
+        fontSize: this.fontPx(22),
         color: '#f4f7f8',
         fontStyle: 'bold',
       })
       .setOrigin(0.5, 0.5)
-      .setDepth(5);
+      .setDepth(5)
+      .setResolution(this.textResolution());
 
     this.countdownText = this.add
-      .text(VIEW_WIDTH / 2, VIEW_HEIGHT / 2 - 20, '', {
+      .text(L.countdown.x, L.countdown.y, '', {
         fontFamily: FONT_MONO,
-        fontSize: '110px',
+        fontSize: this.fontPx(110),
         color: '#35f2d0',
         fontStyle: 'bold',
       })
       .setOrigin(0.5)
       .setDepth(6)
-      .setAlpha(0);
+      .setAlpha(0)
+      .setResolution(this.textResolution());
 
     this.feedbackText = this.add
-      .text(VIEW_WIDTH / 2, GRID_Y + GRID_PIXELS / 2, '', {
+      .text(L.feedback.x, L.feedback.y, '', {
         fontFamily: FONT_MONO,
-        fontSize: '46px',
+        fontSize: this.fontPx(46),
         color: '#35f2d0',
         fontStyle: 'bold',
       })
       .setOrigin(0.5)
       .setDepth(6)
-      .setAlpha(0);
+      .setAlpha(0)
+      .setResolution(this.textResolution());
 
-    // Key hints on every node + one invisible-but-interactive zone per node.
+    // Key hints on every node (positions refreshed by applyLayout()).
     for (let i = 0; i < 16; i++) {
-      const c = nodeCenter(i);
-      this.add
-        .text(c.x + CELL / 2 - 10, c.y - CELL / 2 + 7, NODE_KEY_HINTS[i] as string, {
-          fontFamily: FONT_MONO,
-          fontSize: '13px',
-          color: '#8da0ad',
-        })
+      const c = this.cellCenter(i);
+      const hint = this.add
+        .text(
+          c.x + L.cell / 2 - 10 * L.geomScale,
+          c.y - L.cell / 2 + 7 * L.geomScale,
+          NODE_KEY_HINTS[i] as string,
+          {
+            fontFamily: FONT_MONO,
+            fontSize: this.fontPx(13),
+            color: '#8da0ad',
+          },
+        )
         .setOrigin(0.5, 0)
-        .setDepth(2);
-
-      const zone = this.add.zone(c.x, c.y, CELL, CELL).setDepth(5);
-      zone.setInteractive({ useHandCursor: true });
-      zone.setData('nodeIndex', i);
-      zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => this.tryAnswer(i));
-      zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => {
-        this.hoverNode = i;
-      });
-      zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => {
-        if (this.hoverNode === i) this.hoverNode = -1;
-      });
+        .setDepth(2)
+        .setResolution(this.textResolution());
+      this.hintTexts.push(hint);
     }
+    this.createZones();
+
+    // Responsive relayout: RESIZE fires on window resize and on
+    // orientation change; all render objects reposition from the new
+    // layout and input zones are rebuilt, mid-run included (run state
+    // itself is untouched — only presentation coordinates change).
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.handleResize);
 
     // Keyboard calls: 1-4 / QWER / ASDF / ZXCV. A generic listener (not
     // addKey captures) so keys remain available to the DOM tag input.
@@ -288,11 +333,103 @@ export class GameScene extends Phaser.Scene {
       document.removeEventListener('visibilitychange', this.handleVisibilityChange);
       this.motionQuery?.removeEventListener('change', this.handleMotionPreferenceChange);
       this.motionQuery = null;
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.handleResize);
     });
 
     this.ready = true;
     this.installDebugHook();
     this.callbacks?.onSceneReady(this);
+  }
+
+  // ---------------------------------------------------------- responsive
+
+  private fontPx(base: number): string {
+    return `${Math.max(9, Math.round(base * this.layout.textScale))}px`;
+  }
+
+  /**
+   * Crisp text on hi-DPR displays: render Text objects at up to 2x
+   * device pixels. Phaser 4 has no global resolution config, so this
+   * is applied per Text object at create/applyLayout time.
+   */
+  private textResolution(): number {
+    return Math.min(window.devicePixelRatio || 1, 2);
+  }
+
+  /** Safe-area insets published as CSS vars (env() resolved by the UA). */
+  private readSafeInsets(): SafeInsets {
+    try {
+      const cs = getComputedStyle(document.documentElement);
+      const px = (name: string): number => parseFloat(cs.getPropertyValue(name)) || 0;
+      return { top: px('--sat'), right: px('--sar'), bottom: px('--sab'), left: px('--sal') };
+    } catch {
+      return { top: 0, right: 0, bottom: 0, left: 0 };
+    }
+  }
+
+  private computeLayoutForSize(width: number, height: number): ArenaLayout {
+    return computeLayout(width, height, this.readSafeInsets());
+  }
+
+  private cellCenter(index: number): { x: number; y: number } {
+    return this.layout.cells[index] as { x: number; y: number };
+  }
+
+  private coordToPixel(colFloat: number, rowFloat: number): { x: number; y: number } {
+    return nodeCoordToPixel(colFloat, rowFloat, this.layout);
+  }
+
+  /** (Re)build the 16 invisible interactive zones from the current layout. */
+  private createZones(): void {
+    for (const z of this.zones) z.destroy();
+    this.zones = [];
+    const L = this.layout;
+    for (let i = 0; i < 16; i++) {
+      const c = this.cellCenter(i);
+      const zone = this.add.zone(c.x, c.y, L.cell, L.cell).setDepth(5);
+      zone.setInteractive({ useHandCursor: true });
+      zone.setData('nodeIndex', i);
+      zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => this.tryAnswer(i));
+      zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => {
+        this.hoverNode = i;
+      });
+      zone.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => {
+        if (this.hoverNode === i) this.hoverNode = -1;
+      });
+      this.zones.push(zone);
+    }
+  }
+
+  /**
+   * Recompute the layout for a new logical size and reposition every
+   * render object. Gameplay/run state is deliberately untouched: the
+   * signal, trail and reveal all derive from the layout per frame, so
+   * an orientation change mid-run only moves pixels, never rules.
+   */
+  private applyLayout(width: number, height: number): void {
+    if (!this.scoreValue) return; // resize fired before create() finished
+    this.layout = this.computeLayoutForSize(width, height);
+    const L = this.layout;
+    this.attractTrail = []; // stored in old-layout pixels; redrawn next frames
+    this.scoreLabel.setPosition(L.scoreLabel.x, L.scoreLabel.y).setFontSize(this.fontPx(13));
+    this.scoreValue.setPosition(L.scoreValue.x, L.scoreValue.y).setFontSize(this.fontPx(30));
+    this.streakLabel.setPosition(L.streakLabel.x, L.streakLabel.y).setFontSize(this.fontPx(13));
+    this.streakValue.setPosition(L.streakValue.x, L.streakValue.y).setFontSize(this.fontPx(22));
+    this.timeLabel.setPosition(L.timeLabel.x, L.timeLabel.y).setFontSize(this.fontPx(13));
+    this.timeValue.setPosition(L.timeValue.x, L.timeValue.y).setFontSize(this.fontPx(36));
+    this.integrityLabel.setPosition(L.integrityLabel.x, L.integrityLabel.y).setFontSize(this.fontPx(13));
+    this.promptText.setPosition(L.prompt.x, L.prompt.y).setFontSize(this.fontPx(22));
+    this.countdownText.setPosition(L.countdown.x, L.countdown.y).setFontSize(this.fontPx(110));
+    this.feedbackText.setPosition(L.feedback.x, L.feedback.y).setFontSize(this.fontPx(46));
+    for (let i = 0; i < 16; i++) {
+      const c = this.cellCenter(i);
+      const hint = this.hintTexts[i];
+      if (!hint) continue;
+      hint
+        .setPosition(c.x + L.cell / 2 - 10 * L.geomScale, c.y - L.cell / 2 + 7 * L.geomScale)
+        .setFontSize(this.fontPx(13));
+    }
+    this.createZones();
   }
 
   // ------------------------------------------------------------------ flow
@@ -524,8 +661,8 @@ export class GameScene extends Phaser.Scene {
     const from = Math.floor(clamped);
     const to = Math.min(path.length - 1, from + 1);
     const frac = clamped - from;
-    const a = nodeCenter(path[from] as number);
-    const b = nodeCenter(path[to] as number);
+    const a = this.cellCenter(path[from] as number);
+    const b = this.cellCenter(path[to] as number);
     return { x: a.x + (b.x - a.x) * frac, y: a.y + (b.y - a.y) * frac };
   }
 
@@ -537,7 +674,7 @@ export class GameScene extends Phaser.Scene {
     if (this.attractRow < 0) { this.attractRow = -this.attractRow; this.attractVy = Math.abs(this.attractVy); }
     if (this.attractRow > 3) { this.attractRow = 6 - this.attractRow; this.attractVy = -Math.abs(this.attractVy); }
 
-    const p = nodeCoordToPixel(this.attractCol, this.attractRow);
+    const p = this.coordToPixel(this.attractCol, this.attractRow);
     this.attractTrail.push({ x: p.x, y: p.y, ageMs: 0 });
     if (this.attractTrail.length > 42) this.attractTrail.shift();
     for (const dot of this.attractTrail) dot.ageMs += dt;
@@ -556,18 +693,20 @@ export class GameScene extends Phaser.Scene {
 
   private drawBackground(): void {
     const g = this.bgGfx;
+    const L = this.layout;
+    const gs = L.geomScale;
     g.clear();
     g.fillStyle(COLORS.bg, 1);
-    g.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+    g.fillRect(0, 0, L.width, L.height);
     // Arena frame with corner ticks only — deliberately uncluttered.
-    const x = GRID_X - ARENA_PAD;
-    const y = GRID_Y - ARENA_PAD;
-    const w = GRID_PIXELS + ARENA_PAD * 2;
-    g.lineStyle(2, COLORS.nodeLine, 0.9);
-    g.strokeRoundedRect(x, y, w, w, 14);
+    const x = L.gridX - L.arenaPad;
+    const y = L.gridY - L.arenaPad;
+    const w = L.gridSize + L.arenaPad * 2;
+    g.lineStyle(Math.max(1, 2 * gs), COLORS.nodeLine, 0.9);
+    g.strokeRoundedRect(x, y, w, w, 14 * gs);
     // Corner ticks use the controlled blue accent so frame vs signal read apart.
-    g.lineStyle(3, COLORS.blue, 0.55);
-    const t = 22;
+    g.lineStyle(Math.max(1, 3 * gs), COLORS.blue, 0.55);
+    const t = 22 * gs;
     const corners: Array<[number, number, number, number]> = [
       [x, y, 1, 1],
       [x + w, y, -1, 1],
@@ -631,14 +770,16 @@ export class GameScene extends Phaser.Scene {
 
   private drawNodes(_time: number): void {
     const g = this.nodeGfx;
+    const L = this.layout;
+    const gs = L.geomScale;
     g.clear();
     for (let i = 0; i < 16; i++) {
-      const c = nodeCenter(i);
+      const c = this.cellCenter(i);
       const s = this.nodeFill(i);
       g.fillStyle(s.fill, s.fillAlpha);
-      g.fillRoundedRect(c.x - CELL / 2, c.y - CELL / 2, CELL, CELL, 10);
-      g.lineStyle(2, s.line, s.lineAlpha);
-      g.strokeRoundedRect(c.x - CELL / 2, c.y - CELL / 2, CELL, CELL, 10);
+      g.fillRoundedRect(c.x - L.cell / 2, c.y - L.cell / 2, L.cell, L.cell, 10 * gs);
+      g.lineStyle(Math.max(1, 2 * gs), s.line, s.lineAlpha);
+      g.strokeRoundedRect(c.x - L.cell / 2, c.y - L.cell / 2, L.cell, L.cell, 10 * gs);
     }
     // Reveal: an X on a wrong pick.
     if (
@@ -646,9 +787,9 @@ export class GameScene extends Phaser.Scene {
       this.pickedNode !== null &&
       this.lastOutcome?.kind === 'wrong'
     ) {
-      const c = nodeCenter(this.pickedNode);
-      const r = 16;
-      g.lineStyle(4, COLORS.bg, 0.85);
+      const c = this.cellCenter(this.pickedNode);
+      const r = 16 * gs;
+      g.lineStyle(Math.max(1, 4 * gs), COLORS.bg, 0.85);
       g.lineBetween(c.x - r, c.y - r, c.x + r, c.y + r);
       g.lineBetween(c.x + r, c.y - r, c.x - r, c.y + r);
     }
@@ -656,6 +797,7 @@ export class GameScene extends Phaser.Scene {
 
   private drawSignal(time: number): void {
     const g = this.signalGfx;
+    const gs = this.layout.geomScale;
     g.clear();
 
     if (this.phase === 'attract') {
@@ -663,10 +805,10 @@ export class GameScene extends Phaser.Scene {
         for (const dot of this.attractTrail) {
           const a = Math.max(0, 0.5 * (1 - dot.ageMs / 650));
           g.fillStyle(COLORS.cyan, a);
-          g.fillCircle(dot.x, dot.y, 5);
+          g.fillCircle(dot.x, dot.y, 5 * gs);
         }
       }
-      const p = nodeCoordToPixel(this.attractCol, this.attractRow);
+      const p = this.coordToPixel(this.attractCol, this.attractRow);
       this.drawSignalDot(g, p.x, p.y, 13, 1);
       return;
     }
@@ -676,17 +818,17 @@ export class GameScene extends Phaser.Scene {
       // Trail: every shown node up to the current position, fading backwards.
       for (let i = 0; i < this.challenge.path.length; i++) {
         if (i > Math.ceil(progress)) break;
-        const c = nodeCenter(this.challenge.path[i] as number);
+        const c = this.cellCenter(this.challenge.path[i] as number);
         const age = progress - i;
         g.fillStyle(COLORS.cyan, Math.max(0.08, 0.55 - age * 0.16));
-        g.fillCircle(c.x, c.y, 6);
+        g.fillCircle(c.x, c.y, 6 * gs);
       }
       // Connector along the travelled part of the path.
-      g.lineStyle(2, COLORS.cyan, 0.35);
+      g.lineStyle(Math.max(1, 2 * gs), COLORS.cyan, 0.35);
       const upto = Math.floor(progress);
       for (let i = 0; i < upto; i++) {
-        const a = nodeCenter(this.challenge.path[i] as number);
-        const b = nodeCenter(this.challenge.path[i + 1] as number);
+        const a = this.cellCenter(this.challenge.path[i] as number);
+        const b = this.cellCenter(this.challenge.path[i + 1] as number);
         g.lineBetween(a.x, a.y, b.x, b.y);
       }
       const pos = this.pathPixelAt(this.challenge.path, progress);
@@ -695,7 +837,7 @@ export class GameScene extends Phaser.Scene {
       // Decoy: smaller amber diamond on the same step clock.
       if (this.challenge.decoy) {
         const dPos = this.pathPixelAt(this.challenge.decoy.path, progress);
-        const r = 9;
+        const r = 9 * gs;
         g.fillStyle(COLORS.amber, 0.75);
         g.beginPath();
         g.moveTo(dPos.x, dPos.y - r);
@@ -710,7 +852,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.phase === 'hiding' && this.challenge) {
       const lastNode = this.challenge.path[this.challenge.path.length - 1] as number;
-      const c = nodeCenter(lastNode);
+      const c = this.cellCenter(lastNode);
       const alpha = Math.max(0, 1 - this.phaseTimeMs / this.difficulty.hideDelayMs);
       this.drawSignalDot(g, c.x, c.y, 14, alpha);
       return;
@@ -719,20 +861,20 @@ export class GameScene extends Phaser.Scene {
     if (this.phase === 'deciding' && this.challenge) {
       // The signal is hidden; only a soft pulse marks where it vanished.
       const lastNode = this.challenge.path[this.challenge.path.length - 1] as number;
-      const c = nodeCenter(lastNode);
-      const pulse = this.reducedMotion ? 15 : 15 + 3 * Math.sin(time / 160);
-      g.lineStyle(2, COLORS.cyan, 0.5);
+      const c = this.cellCenter(lastNode);
+      const pulse = (this.reducedMotion ? 15 : 15 + 3 * Math.sin(time / 160)) * gs;
+      g.lineStyle(Math.max(1, 2 * gs), COLORS.cyan, 0.5);
       g.strokeCircle(c.x, c.y, pulse);
       return;
     }
 
     if (this.phase === 'reveal' && this.challenge) {
-      const c = nodeCenter(this.challenge.answer);
+      const c = this.cellCenter(this.challenge.answer);
       const t = Math.min(1, this.phaseTimeMs / REVEAL_MS);
       const correct = this.lastOutcome?.kind === 'correct';
       const color = correct ? COLORS.cyan : COLORS.amber;
-      g.lineStyle(4, color, 1 - t);
-      g.strokeCircle(c.x, c.y, this.reducedMotion ? 26 : 18 + t * 46);
+      g.lineStyle(Math.max(1, 4 * gs), color, 1 - t);
+      g.strokeCircle(c.x, c.y, (this.reducedMotion ? 26 : 18 + t * 46) * gs);
       this.drawSignalDot(g, c.x, c.y, 14, 1 - t * 0.6);
     }
   }
@@ -744,12 +886,14 @@ export class GameScene extends Phaser.Scene {
     radius: number,
     alpha: number,
   ): void {
+    // Callers pass base (960x640) radii; scale to the live layout.
+    const r = radius * this.layout.geomScale;
     g.fillStyle(COLORS.cyan, 0.22 * alpha);
-    g.fillCircle(x, y, radius * 1.9);
+    g.fillCircle(x, y, r * 1.9);
     g.fillStyle(COLORS.cyan, 0.95 * alpha);
-    g.fillCircle(x, y, radius);
+    g.fillCircle(x, y, r);
     g.fillStyle(COLORS.ivory, alpha);
-    g.fillCircle(x, y, radius * 0.42);
+    g.fillCircle(x, y, r * 0.42);
   }
 
   private drawHud(): void {
@@ -780,19 +924,21 @@ export class GameScene extends Phaser.Scene {
     this.streakValue.setAlpha(hudAlpha);
 
     const g = this.hudGfx;
+    const L = this.layout;
     g.clear();
     // Run timer bar across the top.
     const fraction = Math.min(1, this.run.remainingMs / 75_000);
     g.fillStyle(COLORS.nodeLine, 0.6);
-    g.fillRect(0, 0, VIEW_WIDTH, 5);
+    g.fillRect(L.timerBar.x, L.timerBar.y, L.timerBar.w, L.timerBar.h);
     g.fillStyle(remainingSec <= 10 && inRun ? COLORS.amber : COLORS.cyan, 0.9);
-    g.fillRect(0, 0, VIEW_WIDTH * fraction, 5);
+    g.fillRect(L.timerBar.x, L.timerBar.y, L.timerBar.w * fraction, L.timerBar.h);
 
     // Integrity diamonds, top-right.
     for (let i = 0; i < 3; i++) {
-      const cx = VIEW_WIDTH - 44 - i * 30;
-      const cy = 66;
-      const r = 10;
+      const pip = L.pips[i] as { x: number; y: number; r: number };
+      const cx = pip.x;
+      const cy = pip.y;
+      const r = pip.r;
       const filled = i < summary.integrity;
       if (filled) g.fillStyle(COLORS.cyan, 0.95);
       else g.fillStyle(COLORS.red, 0.22);
@@ -803,20 +949,22 @@ export class GameScene extends Phaser.Scene {
       g.lineTo(cx - r, cy);
       g.closePath();
       g.fillPath();
-      g.lineStyle(2, filled ? COLORS.cyan : COLORS.red, filled ? 1 : 0.55);
+      g.lineStyle(Math.max(1, 2 * L.geomScale), filled ? COLORS.cyan : COLORS.red, filled ? 1 : 0.55);
       g.strokePath();
     }
 
     // Answer-window bar under the arena while deciding.
     if (this.phase === 'deciding') {
-      const w = GRID_PIXELS;
-      const x = GRID_X;
-      const y = GRID_Y + GRID_PIXELS + ARENA_PAD + 8;
+      const w = L.windowBar.w;
+      const x = L.windowBar.x;
+      const y = L.windowBar.y;
+      const barH = L.windowBar.h;
+      const rad = Math.min(4 * L.geomScale, barH / 2);
       const left = Math.max(0, 1 - this.decideElapsedMs / this.difficulty.responseWindowMs);
       g.fillStyle(COLORS.nodeLine, 0.7);
-      g.fillRoundedRect(x, y, w, 8, 4);
+      g.fillRoundedRect(x, y, w, barH, rad);
       g.fillStyle(left < 0.3 ? COLORS.amber : COLORS.cyan, 0.95);
-      g.fillRoundedRect(x, y, w * left, 8, 4);
+      g.fillRoundedRect(x, y, Math.max(rad * 2, w * left), barH, rad);
     }
   }
 
@@ -839,6 +987,17 @@ export class GameScene extends Phaser.Scene {
           }
         : null,
       summary: this.run.summary(),
+      layout: {
+        mode: this.layout.mode,
+        width: this.layout.width,
+        height: this.layout.height,
+        cell: this.layout.cell,
+        gap: this.layout.gap,
+        gridX: this.layout.gridX,
+        gridY: this.layout.gridY,
+        gridSize: this.layout.gridSize,
+        cells: this.layout.cells.map((c) => ({ x: c.x, y: c.y })),
+      },
     };
   }
 
