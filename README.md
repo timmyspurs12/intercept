@@ -1,4 +1,4 @@
-# VECTOR//01
+# VECTOR
 
 **Read the pattern. Own the grid.**
 
@@ -13,7 +13,7 @@ tests — completely independent of the renderer. All visuals are original
 code-drawn vector shapes, all sound is synthesized with WebAudio, and there
 are no third-party logos, artwork, fonts or network assets at runtime.
 
-> Working title — name clearance is not yet complete.
+> VECTOR is the current project name.
 
 ## Quick start
 
@@ -182,13 +182,12 @@ in this repo deploys automatically.
 - Verify touch behaviour and fullscreen kiosk mode on a tablet.
 - Complete the JetBrains evidence + AI-workflow entry from real WebStorm
   sessions.
-- Confirm working-title clearance before publication.
 
 ## License
 
 Copyright (C) 2026 Sotonwa Oluwatimilehin Adeola.
 
-VECTOR//01 is licensed under the GNU Affero General Public License v3.0 only
+VECTOR is licensed under the GNU Affero General Public License v3.0 only
 (AGPL-3.0-only) — see `LICENSE` for the complete licence text and `COPYRIGHT`
 for the copyright notice. The software is provided without warranty of any
 kind. Redistribution and modification are permitted under the terms of

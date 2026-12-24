@@ -1,5 +1,5 @@
 /**
- * INTERCEPT//01 beginner tutorial — pure helpers (Round 17).
+ * VECTOR beginner tutorial — pure helpers (Round 17).
  *
  * Owns only (a) the versioned completion flag persistence, with a
  * safe in-memory fallback when localStorage is unavailable, and

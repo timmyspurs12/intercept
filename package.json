@@ -2,7 +2,7 @@
   "name": "intercept-01",
   "private": true,
   "version": "0.1.0",
-  "description": "VECTOR//01 — a 75-second tactical prediction arcade game for event booths. Read the pattern. Own the grid.",
+  "description": "VECTOR — a 75-second tactical-anticipation arcade game for event booths. Read the pattern. Own the grid.",
   "type": "module",
   "license": "AGPL-3.0-only",
   "scripts": {

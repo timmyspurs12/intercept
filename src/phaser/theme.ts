@@ -1,6 +1,6 @@
 /**
  * Visual identity + arena layout shared by the Phaser scene and (in spirit)
- * the DOM booth screens. VECTOR//01 direction: deep ink/graphite surfaces,
+ * the DOM booth screens. VECTOR direction: deep ink/graphite surfaces,
  * ivory text, electric mint-cyan signal, controlled blue accent, amber
  * reserved for warnings/decoys, red reserved for errors/lost integrity.
  * No gradients, no external fonts — system stacks only.

@@ -1,4 +1,4 @@
-# AI Workflow Log — INTERCEPT//01
+# AI Workflow Log — VECTOR
 
 This file records **real** AI/tool-assisted work on the project: what was
 done, what was reviewed, and what was verified. Entries are added by the
@@ -115,7 +115,8 @@ playable vertical slice in the build brief. Work left uncommitted on branch
 - [ ] Run `npm run test:e2e` after installing Playwright Chromium; record results here.
 - [ ] Verify offline reload (airplane mode / DevTools offline) after a production build.
 - [ ] Use WebStorm for inspections/run/debug; log genuine usage above.
-- [ ] Confirm the working title's name clearance; rename everywhere if needed.
+- [x] Product name updated to VECTOR throughout the repository.
+- [ ] Complete trademark/name clearance before commercial publication.
 
 ---
 

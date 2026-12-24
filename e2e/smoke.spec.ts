@@ -762,7 +762,7 @@ test('offline reload works after the service worker caches the shell', async ({
         canvas: document.querySelector('#game-root canvas') !== null,
       };
     });
-    // VECTOR//01 palette (redesign): --bg #070b10, --cyan #35f2d0.
+    // VECTOR palette (redesign): --bg #070b10, --cyan #35f2d0.
     expect(styled.bodyBg).toBe('rgb(7, 11, 16)');
     expect(styled.kickerColor).toBe('rgb(53, 242, 208)');
     expect(styled.canvas).toBe(true);
@@ -1597,7 +1597,7 @@ test('about: opening shows creator, copyright, licence notice and links', async 
   try {
     expect(await aboutIsOpen(page)).toBe(true);
     const dialog = page.locator('#about-dialog');
-    await expect(dialog).toContainText('VECTOR//01');
+    await expect(dialog.locator('.about-name')).toHaveText('VECTOR — Read the pattern. Own the grid.');
     await expect(dialog).toContainText('Read the pattern. Own the grid.');
     await expect(dialog).toContainText('Created by Sotonwa Oluwatimilehin Adeola');
     await expect(dialog).toContainText('Copyright (C) 2026 Sotonwa Oluwatimilehin Adeola');
@@ -1669,7 +1669,7 @@ test('about: dialog is usable at a narrow mobile viewport', async ({ browser }) 
   }
 });
 
-// ------------------------------------------- portrait gameplay (VECTOR//01)
+// ------------------------------------------- portrait gameplay (VECTOR)
 
 /**
  * Responsive portrait layout: the canvas runs Phaser Scale.RESIZE and

@@ -1,5 +1,5 @@
 /**
- * Deterministic scoring rules for INTERCEPT//01. Pure functions only —
+ * Deterministic scoring rules for VECTOR. Pure functions only —
  * the renderer reports what happened, this module decides what it is worth.
  */
 
