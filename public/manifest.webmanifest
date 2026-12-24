@@ -1,7 +1,7 @@
 {
-  "name": "VECTOR//01",
-  "short_name": "VECTOR//01",
-  "description": "Read the pattern. Own the grid. A 75-second tactical prediction arcade game.",
+  "name": "VECTOR",
+  "short_name": "VECTOR",
+  "description": "Read the pattern. Own the grid. A 75-second tactical-anticipation arcade game.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",

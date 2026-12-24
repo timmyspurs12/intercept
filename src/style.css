@@ -1,4 +1,4 @@
-/* VECTOR//01 booth UI — deep ink/graphite, ivory text, mint-cyan signal,
+/* VECTOR booth UI — deep ink/graphite, ivory text, mint-cyan signal,
    controlled blue accent; amber = warnings/decoys, red = errors.
    System fonts only; no network assets. */
 
@@ -121,10 +121,6 @@ body.is-spectator .panel--spectator {
   font-weight: 800;
   letter-spacing: 0.01em;
   line-height: 1;
-}
-
-.game-title__suffix {
-  color: var(--cyan);
 }
 
 .tagline {

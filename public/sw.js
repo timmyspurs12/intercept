@@ -1,4 +1,4 @@
-/* INTERCEPT//01 offline cache.
+/* VECTOR offline cache.
  * Hand-rolled service worker (no plugin dependency). The complete
  * precache list — production HTML, every hashed JS/CSS chunk, the web
  * manifest and the icon — is generated at build time into

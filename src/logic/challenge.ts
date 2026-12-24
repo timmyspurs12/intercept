@@ -1,5 +1,5 @@
 /**
- * Challenge generation for INTERCEPT//01.
+ * Challenge generation for VECTOR.
  *
  * Pure module: no Phaser, no DOM, no wall-clock. Given a seeded RNG and a
  * difficulty snapshot it produces one micro-round that always has exactly
