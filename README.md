@@ -5,16 +5,16 @@
 A fast tactical-anticipation arcade game designed for event booths. Track a moving signal across a 4×4 arena, predict its next position when it disappears, ignore decoys, and survive a 75-second run.
 
 <p align="center">
-  <a href="https://youtu.be/y1b_XhFVTgo">
-    <img src="https://img.youtube.com/vi/y1b_XhFVTgo/hqdefault.jpg" alt="Watch the VECTOR gameplay demonstration" width="720">
+  <a href="https://youtu.be/LICVnCIx40c">
+    <img src="https://img.youtube.com/vi/LICVnCIx40c/hqdefault.jpg" alt="Watch the VECTOR gameplay demonstration" width="720">
   </a>
   <br>
-  <strong><a href="https://youtu.be/y1b_XhFVTgo">Watch the VECTOR demo</a></strong>
+  <strong><a href="https://youtu.be/LICVnCIx40c">Watch the VECTOR demo</a></strong>
 </p>
 
 <p align="center">
   <a href="https://intercept-alpha-five.vercel.app/">Play VECTOR</a> ·
-  <a href="https://youtu.be/y1b_XhFVTgo">Watch the demo</a> ·
+  <a href="https://youtu.be/LICVnCIx40c">Watch the demo</a> ·
   <a href="https://github.com/timmyspurs12/vector">Source code</a>
 </p>
 
