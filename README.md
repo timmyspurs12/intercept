@@ -2,198 +2,181 @@
 
 **Read the pattern. Own the grid.**
 
-A fast tactical-anticipation arcade mini-game for event booths: a signal runs
-across a 4×4 arena grid, vanishes — and you call where it goes next. One
-75-second run, three integrity points, rising speed, decoy signals, and a
-local leaderboard that keeps working with no Wi-Fi.
+A fast tactical-anticipation arcade game designed for event booths. Track a moving signal across a 4×4 arena, predict its next position when it disappears, ignore decoys, and survive a 75-second run.
 
-Built with **Vite + TypeScript + Phaser 4.3.0** (pinned exactly). Game rules,
-challenge generation and scoring are pure, deterministic modules with unit
-tests — completely independent of the renderer. All visuals are original
-code-drawn vector shapes, all sound is synthesized with WebAudio, and there
-are no third-party logos, artwork, fonts or network assets at runtime.
+<p align="center">
+  <a href="https://youtu.be/y1b_XhFVTgo">
+    <img src="https://img.youtube.com/vi/y1b_XhFVTgo/hqdefault.jpg" alt="Watch the VECTOR gameplay demonstration" width="720">
+  </a>
+  <br>
+  <strong><a href="https://youtu.be/y1b_XhFVTgo">Watch the VECTOR demo</a></strong>
+</p>
 
-> VECTOR is the current project name.
+<p align="center">
+  <a href="https://intercept-alpha-five.vercel.app/">Play VECTOR</a> ·
+  <a href="https://youtu.be/y1b_XhFVTgo">Watch the demo</a> ·
+  <a href="https://github.com/timmyspurs12/vector">Source code</a>
+</p>
 
-## Quick start
+**Hackathon:** Cloud9 × JetBrains — Sky's The Limit 2026
 
-Requires Node.js 20+ (developed on Node 22).
+**Category:** Category 3 — Event Mini Game
+
+**Format:** Single-player, browser-based arcade game; no account or server required.
+
+## The game
+
+VECTOR turns pattern recognition and anticipation into a short, repeatable challenge. The player watches a cyan signal travel across a 4×4 grid. Once the signal vanishes, the player calls the next node using touch, mouse, or keyboard. The signal reflects from the arena walls, so players must track its direction as well as its position. Amber decoys appear as the run progresses; they are distractions, not valid answers.
+
+Each run lasts up to **75 seconds**. Players start with **three integrity points**; a wrong answer or timeout costs one. Difficulty increases over the run, making later calls faster and more demanding.
+
+### How to play
+
+1. **Track** — follow the cyan signal as it moves and bounces around the grid.
+2. **Call** — when it disappears, select the node where it will go next.
+3. **Survive** — build a streak, avoid amber decoys, and protect your three integrity points until the run ends.
+
+**Controls**
+
+- Touch: tap a grid node.
+- Mouse: click a grid node.
+- Keyboard: `1–4`, `QWER`, `ASDF`, `ZXCV` (row by row).
+- `M`: toggle sound. `Esc`: abort an active run or close supported overlays.
+
+## Features
+
+- **Short booth-ready sessions:** a 75-second run, quick results, and an immediate path to another round.
+- **Skill-based prediction:** a 4×4 arena, wall reflections, a progressively tighter response window, and later decoy signals.
+- **Responsive presentation:** dedicated portrait and landscape layouts; touch, mouse, and keyboard input.
+- **Accessible motion setting:** respects the system's reduced-motion preference while retaining essential gameplay feedback.
+- **Local leaderboard and personal bests:** optional three-character tags, one best record per tag, and a top-10 display.
+- **Spectator view:** open `#/leaderboard` in another tab or window on the same device; saved results update through browser storage events.
+- **Offline play:** the production build precaches its application shell and assets. After the first successful online load and service-worker installation, the game can be reloaded and played offline.
+- **No runtime accounts or backend:** scores are stored in the current browser's local storage. There is no login, remote score service, or cross-device synchronisation.
+- **Original presentation:** arena graphics are drawn in code, sound effects are synthesised with WebAudio, and the game uses system font stacks rather than downloaded fonts or runtime artwork assets.
+
+## Scoring and records
+
+A correct call earns **100 base points**, plus up to **50 speed-bonus points**, scaled by a streak multiplier from **×1.0 to ×2.0** at a 10-call streak. The results screen reports the score, accuracy, median response time, and best streak. Median response time is informational and does not affect leaderboard ordering. A player may save a three-character tag (`A–Z` / `0–9`) to track a personal best on that browser and device.
+
+The first save registers a tag. A later run replaces that tag's record only when its score is strictly higher; equal or lower scores preserve the existing personal-best record. The leaderboard displays the top ten records, while lower-ranked personal records remain stored locally.
+
+**Storage is local to the browser/device.** Anyone using the same browser profile can view or enter a tag. Clearing browser/site storage removes the saved records. The tag is a leaderboard label, not authentication.
+
+## Deterministic game logic
+
+The signal reflects independently on the horizontal and vertical axes. Its first shown step does not bounce, and the next valid position is determined from the last shown node and the velocity in effect at that moment. Leaderboard ties are resolved deterministically by score, accuracy, correct count, best streak, earlier submission, and tag.
+
+## Built with
+
+- **Phaser 4.3.0** — arena rendering, game loop, and pointer/keyboard input.
+- **TypeScript** — game and application logic.
+- **Vite** — development server and production build.
+- **Vitest** — unit tests for deterministic game logic.
+- **Playwright** — browser end-to-end and responsive-layout tests.
+- **WebAudio API** — synthesised sound effects.
+
+The challenge generation, scoring, run state, timing, and leaderboard rules are kept in pure logic modules wherever practical, separate from the Phaser renderer and DOM screens.
+
+## Run locally
+
+**Requirements:** Node.js 20 or newer and npm.
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
+# Clone the repository
+git clone https://github.com/timmyspurs12/vector.git
+cd vector
+
+# Install the exact dependency tree
+npm ci
+
+# Start the development server
+npm run dev
 ```
 
-Other commands:
+Vite prints the local development URL (normally `http://localhost:5173`).
+
+### Available commands
 
 ```bash
-npm run build      # type-check (strict) + production build into dist/
-npm run preview    # serve the production build locally
-npm run test       # Vitest unit tests (pure game logic)
-npm run test:e2e   # Playwright browser smoke tests (needs a browser install, see below)
+npm run dev        # Start the Vite development server
+npm run build      # Type-check and create the production build in dist/
+npm run preview    # Preview the production build
+npm run typecheck  # Run the TypeScript check
+npm run test       # Run Vitest unit tests
+npm run test:e2e   # Run Playwright browser tests
 ```
 
-## How to play
+### Run browser tests
 
-1. **Track** — the cyan signal steps across the grid with a constant velocity
-   and bounces off the arena walls.
-2. **Call** — when it vanishes, pick its next node: click/tap the node, or use
-   the keyboard hints printed on each node (`1–4`, `QWER`, `ASDF`, `ZXCV`).
-3. **Survive** — 75 seconds per run; a wrong call or a timeout costs one of
-   three integrity points and resets your streak. Amber diamond decoys appear
-   later in the run — ignore them.
+Install the Playwright Chromium browser once, then run the end-to-end suite:
 
-Scoring: 100 points per correct call, plus up to +50 for a fast call, scaled
-by a streak multiplier (×1.0 up to ×2.0 at a 10-call streak). The results
-screen shows total score, accuracy, median call time and best streak, and
-invites an optional 3-character tag for the local leaderboard.
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
 
-## Player tags & personal bests
+The end-to-end suite covers the gameplay loop, score saving and persistence, keyboard and pointer input, responsive layouts, tutorial, spectator leaderboard, reduced-motion behaviour, and offline reload.
 
-- **Your tag is your local identity.** The optional 3-character tag
-  (A–Z / 0–9) entered on the results screen identifies you on this
-  device — use the same tag each session and the game recognises you.
-- **One personal best per tag.** The first save registers the tag
-  ("Player registered — personal best saved."). A later run replaces
-  your stored record only when its score is **strictly higher**
-  ("New personal best!"), and then the whole record is replaced with
-  that run's metrics. An equal or lower score leaves your previous
-  record untouched — timestamp and run included ("Personal best
-  remains …"). A tag appears at most once on the leaderboard.
-- **The board shows the top 10; storage keeps everyone.** Only the
-  ten best personal bests are displayed, but every distinct tag's
-  record is retained on the device — falling outside the top 10 never
-  deletes or forgets a player, and your best is still recognised and
-  compared next session.
-- **Local to this browser/device only.** Records live in the
-  browser's local storage (`intercept01.leaderboard.v1`) on this
-  device. There is no account, password, server storage, or
-  cross-device synchronisation, and the tag is not secure
-  authentication (anyone using this device can type it). **Clearing
-  browser/site storage removes all local records**, including the
-  displayed leaderboard and every personal best.
+### Current verification note
+
+The local production build and unit-test suite have passed. Manual acceptance checks on an Android Redmi 13C, including portrait/landscape play and offline reload after the first online visit, have also passed. The latest full local Playwright run passed **65 of 66 tests**; one portrait touch-target test timed out waiting for a score update. This is recorded rather than presented as a completely green end-to-end run.
+
+## Booth operation
+
+- Open the deployed URL on the booth device and allow the first online load to complete so the service worker can install and cache the application assets.
+- Use the title screen's **Start run** action to begin. The game can be operated by touch, mouse, or keyboard.
+- After a run, players can enter a three-character tag and save their personal best. They can also skip saving and start another run.
+- Open `https://intercept-alpha-five.vercel.app/#/leaderboard` in a second tab/window on the same device for the spectator leaderboard. It updates when another tab saves a result.
+- The results screen returns to the attract/title screen after 30 seconds of inactivity; the leaderboard overlay returns after 60 seconds.
+- The game is playable muted. The sound preference is stored on the device.
+- For a kiosk-style display, use the Fullscreen control or install the PWA where supported.
+- The optional operator clear control is available with `?admin=1` and requires a press-and-hold action to reduce accidental activation.
 
 ## Project structure
 
-```
-index.html                  Booth screens (title / results / leaderboard / spectator)
+```text
+index.html                  DOM screens: title, tutorial, results, leaderboard
 public/
-  sw.js                     Hand-rolled offline service worker
-  manifest.webmanifest      PWA manifest (fullscreen kiosk install)
-  icon.svg                  Original icon (code-drawn SVG)
+  sw.js                     Offline service worker
+  manifest.webmanifest      PWA manifest
+  icon.svg                  Original vector icon
 src/
-  main.ts                   Booth controller: screens, idle auto-return, persistence wiring
-  style.css                 DOM booth-screen styling (system fonts only)
-  logic/                    Pure game logic — no Phaser, no DOM
-    challenge.ts            Seeded challenges, bounce rule, difficulty ramp, decoys
-    scoring.ts              Base/speed/streak scoring + response-time stats
-    run.ts                  Run state machine (timer, integrity, streaks)
-    leaderboard.ts          Storage adapter + localStorage store, tie-breaks, personal bests (one record per tag)
-    *.test.ts               Vitest suites for all of the above
+  main.ts                   Screen flow, idle behaviour, and persistence wiring
+  style.css                 Responsive DOM screen styling
+  logic/                    Pure game rules and unit tests
+    challenge.ts            Seeded signal paths, wall reflections, difficulty, decoys
+    scoring.ts              Base, speed, and streak scoring
+    run.ts                  Run state, timer, integrity, and streaks
+    leaderboard.ts          Local storage, ordering, and personal-best rules
+    timing.ts               Frame-time handling
   phaser/
-    createGame.ts           Phaser 4 bootstrap (explicit 960×640, FIT scaling)
-    GameScene.ts            Attract mode, countdown, gameplay rendering, HUD, input
-    audio.ts                Synthesized WebAudio SFX + persisted mute preference
-    theme.ts                Palette, layout constants, node key hints
-e2e/smoke.spec.ts           Playwright: full booth loop, spectator route, offline reload
-.run/                       Shareable WebStorm npm run configurations (Dev / Build / Tests)
-AI_WORKFLOW.md              Honest log of AI-assisted work and JetBrains evidence
+    createGame.ts            Phaser 4 bootstrap and responsive scale setup
+    GameScene.ts             Arena, gameplay phases, rendering, and input
+    audio.ts                 WebAudio sound effects
+    theme.ts                 Visual system and responsive arena layout
+e2e/
+  smoke.spec.ts              Playwright end-to-end suite
+.run/                         Shareable WebStorm npm run configurations
+AI_WORKFLOW.md                Record of AI-assisted work and JetBrains evidence
 ```
 
-Every challenge has exactly one correct answer by construction: the signal
-moves with stateful per-axis reflection (velocity reverses at walls, axes
-independent), the first shown step never bounces (so the initial velocity is
-always directly observable), and the answer is the next stateful step from
-the last shown node using the velocity in effect at that moment. Unit tests
-include literal golden traversals, an independent folded-coordinate oracle
-sweeping hundreds of seeds, and the leaderboard's deterministic ordering
-(score → accuracy → correct count → best streak → earlier submission →
-tag; median response time is displayed but never orders the board).
+The game uses a responsive Phaser `RESIZE` layout: presentation coordinates and input zones are recalculated for the available viewport, including orientation changes. Gameplay state is preserved when the display is resized.
 
-## Booth operations
+## WebStorm and development workflow
 
-- **Start**: one click/tap/Enter on the attract screen. `Esc` during a run
-  aborts it (operator action; state is fully cleared).
-- **Spectator leaderboard**: open `#/leaderboard` (or `?display=leaderboard`)
-  in a second tab/window on the same device — it updates live via storage
-  events whenever another run saves a score. Press `Esc` to return.
-- **Auto-return**: after a completed run the results screen returns to the
-  attract screen after 30 s idle; the leaderboard overlay after 60 s.
-- **Sound**: fully playable muted. Toggle with the title-screen button or the
-  `M` key; the preference persists on the device.
-- **Fullscreen/kiosk**: the Fullscreen button, or install the PWA
-  (`display: fullscreen` in the manifest). The arena letterboxes to any
-  desktop/tablet display.
-- **Admin clear**: append `?admin=1` to the URL; the leaderboard then shows a
-  clear control that requires a 1.2-second press-and-hold, so stray player
-  taps cannot wipe scores.
-
-## Offline behaviour
-
-The production build registers `public/sw.js`. At build time Vite generates
-`precache-manifest.js` listing the complete asset set (HTML entry, every
-hashed JS/CSS chunk, manifest, icon) with a content-hashed cache name; the
-worker precaches that full list atomically on install (a failed install
-activates nothing), deletes superseded caches on activate, and serves
-same-origin assets cache-first with a cached-shell fallback for navigations —
-so a booth machine can reload and keep playing with the network disabled
-after its first online visit. This is covered by an automated test
-(`e2e/smoke.spec.ts`, "offline reload works…") that must be run on a machine
-with Playwright browsers installed before offline support is claimed as
-verified in a real browser (see `REMEDIATION_ROUND_3.md`).
-
-## Browser smoke tests
-
-```bash
-npx playwright install chromium   # one-time browser download
-npm run test:e2e                  # builds, serves dist/, drives the full loop
-```
-
-The suite plays a complete run (start → correct keyboard call → three misses →
-results → tag save → board persists after reload), checks the spectator route,
-and verifies the offline reload. It uses the game's `?test=1` state hook
-(dev/`?test=1` only — never enabled in a plain production load).
-
-## WebStorm (JetBrains)
-
-WebStorm is the intended qualifying IDE. The repo includes shareable npm run
-configurations under `.run/` (Dev server / Build / Unit tests) and a
-`.gitignore` that keeps machine-specific `.idea` state out of version control.
-Use WebStorm for TypeScript inspections, run/debug configurations, Git review
-and test execution — and record the genuine usage in `AI_WORKFLOW.md`. Never
-commit credentials, local paths or workspace files.
-
-Phaser 4 note: the project follows the agent skills shipped with the pinned
-Phaser 4.3.0 package (`node_modules/phaser/skills/`) — explicit game size,
-`Phaser.Scale.FIT`, event constants, and scene-state resets in `init` /
-explicit reset methods rather than Phaser 3 idioms.
+The repository includes shareable npm run configurations in `.run/` for common development tasks. WebStorm can be used for TypeScript inspections, run configurations, debugging, Git review, and test execution. The `AI_WORKFLOW.md` file is the place to record actual AI assistance and JetBrains tool usage for the project. Only record tools and work that were genuinely used; do not add credentials, machine-specific paths, or private workspace files.
 
 ## Deployment
 
-Static site — no server, API keys, accounts or environment variables needed.
-`vercel.json` is included for a one-click Vite static deploy
-(`npm run build` → `dist/`). Deploying is a deliberate entrant action; nothing
-in this repo deploys automatically.
+VECTOR is a static Vite application. There is no application server, database, API key, or environment variable required at runtime. Build with `npm run build`; the deployable static site is generated in `dist/`. The repository includes `vercel.json` for static hosting.
 
-## Known gaps / next steps
-
-- Run the Playwright suite (incl. the offline-reload test) on a real machine
-  and on target booth hardware; tune step speeds/windows from playtesting.
-- Verify touch behaviour and fullscreen kiosk mode on a tablet.
-- Complete the JetBrains evidence + AI-workflow entry from real WebStorm
-  sessions.
+**Live demo:** https://intercept-alpha-five.vercel.app/
 
 ## License
 
-Copyright (C) 2026 Sotonwa Oluwatimilehin Adeola.
+Copyright © 2026 Sotonwa Oluwatimilehin Adeola.
 
-VECTOR is licensed under the GNU Affero General Public License v3.0 only
-(AGPL-3.0-only) — see `LICENSE` for the complete licence text and `COPYRIGHT`
-for the copyright notice. The software is provided without warranty of any
-kind. Redistribution and modification are permitted under the terms of
-AGPL-3.0-only, including its copyleft and network-use source-disclosure
-requirements.
+VECTOR is licensed under **GNU AGPL-3.0-only**. See [`LICENSE`](LICENSE) for the complete licence text and [`COPYRIGHT`](COPYRIGHT) for the copyright notice. The software is provided without warranty. Redistribution and modification are permitted under the terms of AGPL-3.0-only, including its copyleft and network-use source-disclosure requirements.
 
-All third-party dependencies remain under their own licenses (Phaser, Vite,
-TypeScript, Vitest, Playwright); no third-party game IP, artwork or audio is
-used in the game itself.
+Third-party dependencies are distributed under their respective licences. The game itself uses original code-drawn visuals and synthesised audio and does not use third-party game IP or runtime artwork assets.
