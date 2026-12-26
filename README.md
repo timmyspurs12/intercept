@@ -15,7 +15,7 @@ A fast tactical-anticipation arcade game designed for event booths. Track a movi
 <p align="center">
   <a href="https://intercept-alpha-five.vercel.app/">Play VECTOR</a> ·
   <a href="https://youtu.be/y1b_XhFVTgo">Watch the demo</a> ·
-  <a href="https://github.com/timmyspurs12/intercept">Source code</a>
+  <a href="https://github.com/timmyspurs12/vector">Source code</a>
 </p>
 
 **Hackathon:** Cloud9 × JetBrains — Sky's The Limit 2026
@@ -57,11 +57,15 @@ Each run lasts up to **75 seconds**. Players start with **three integrity points
 
 ## Scoring and records
 
-A correct call earns base points plus a speed bonus, with a streak multiplier. The results screen reports the score, accuracy, median response time, and best streak. A player may save a three-character tag (`A–Z` / `0–9`) to track a personal best on that browser and device.
+A correct call earns **100 base points**, plus up to **50 speed-bonus points**, scaled by a streak multiplier from **×1.0 to ×2.0** at a 10-call streak. The results screen reports the score, accuracy, median response time, and best streak. Median response time is informational and does not affect leaderboard ordering. A player may save a three-character tag (`A–Z` / `0–9`) to track a personal best on that browser and device.
 
 The first save registers a tag. A later run replaces that tag's record only when its score is strictly higher; equal or lower scores preserve the existing personal-best record. The leaderboard displays the top ten records, while lower-ranked personal records remain stored locally.
 
 **Storage is local to the browser/device.** Anyone using the same browser profile can view or enter a tag. Clearing browser/site storage removes the saved records. The tag is a leaderboard label, not authentication.
+
+## Deterministic game logic
+
+The signal reflects independently on the horizontal and vertical axes. Its first shown step does not bounce, and the next valid position is determined from the last shown node and the velocity in effect at that moment. Leaderboard ties are resolved deterministically by score, accuracy, correct count, best streak, earlier submission, and tag.
 
 ## Built with
 
@@ -80,7 +84,7 @@ The challenge generation, scoring, run state, timing, and leaderboard rules are 
 
 ```bash
 # Clone the repository
-git clone https://github.com/timmyspurs12/intercept.git
+git clone https://github.com/timmyspurs12/vector.git
 cd vector
 
 # Install the exact dependency tree
